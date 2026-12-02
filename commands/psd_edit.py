@@ -7151,7 +7151,7 @@ def recolour(layer, paint: dict, fonts) -> None:
     The layer's stored raster recoloured where its glyphs of the str indices in paint are ({index: RGB 0..1}): each
     inked pixel takes the colour of the glyph nearest it (text_geometry's ink boxes, _nearest), its alpha kept, so the
     letters stay where Photoshop drew them (a redraw would lay them out again: Leeroy Jenkins' JENKINS 2 px wider). The
-    story's strikes go as a redraw's do (Photoshop composes the story at open).
+    story's layout goes as a redraw's does (Photoshop composes the story at open).
     """
     from psd_tools.api import text_edit
     from psd_tools.composite.text.geometry import text_geometry
