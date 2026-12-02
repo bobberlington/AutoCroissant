@@ -1,4 +1,4 @@
-# Next session plan (after 2026-11-26)
+# Next session plan (after 2026-12-02)
 
 ## Where to start
 
@@ -9,7 +9,9 @@ Start in `~/Desktop/AutoCroissant`. Read memories `owner-decisions-2026-11-22` (
 `headless-browser-keychain`, `storage-space`, `persistent-work-paths`, `agent-model-preference`,
 `no-sendmessage-to-workflow-agents`, `owner-decisions-2026-11-26`, `tts-workshop-research`. 11-26 (a short session:
 the Bloons' ninja-star cause fixed in AC 74d08d09, the TTS Workshop item updated by Actions since TC 779aefd):
-`docs/Finished/session-2026-11-26/README.md`. What landed 11-21 23:40 to 11-23: `docs/Finished/session-2026-11-22/` (README,
+`docs/Finished/session-2026-11-26/README.md`. 12-01/02 (a short session: a developer's newer Photoshop crashed on
+cards without text layout; 198 PSDs re-saved, root fix fork `cards-20261202`; memories `owner-decisions-2026-12-01`,
+`dev-photoshop-2020-strikes`): `docs/Finished/session-2026-12-01/README.md`. What landed 11-21 23:40 to 11-23: `docs/Finished/session-2026-11-22/` (README,
 accepted.md, rejected.md, branches.md); the session before: `session-2026-11-10-21/`. That session's binding lines
 are in `~/Documents/Tools/wt/scratch/s1122/BRIEF.md`; the lasting ones are under Standing rules.
 
@@ -87,6 +89,8 @@ Desktop TC repack (owner 6: 1189 packs -> 2, fsck ok), the s1109 bundles, CardBr
       for Card sync runs other workflows start), add `gh workflow run workshop.yml` to card-sync.yml's save points.
 - [ ] **The Steam token's first renewal**: from 2027-05-25 (expiry 2027-06-24) a run renews it and saves it with
       `WORKSHOP_SECRETS_TOKEN` ("login token renewed until ... and saved" in the steam step).
+- [ ] The next website text edit or guard redraw after AC 640445a6 (`cards-20261202`): the edited story keeps no Txt2
+      view keys 1 or 2, and Photoshop 2025+ opens it (Archaeology 10.46).
 - [ ] The next guarded push of a PSD with an embedded star/type picture named unlike its look (AC 74d08d09): it links
       the look's Types file or keeps the picture.
 
@@ -227,8 +231,12 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 - **Discord archive and timelines**: never copy message text into a repo; `firstrepo.git` is kept (never deleted).
 - **Dead code** is deleted (owner 10-23, 11-12), except the owner's KEEP picks (`owner-decisions-2026-11-12`).
 
-## State (2026-11-26, final)
+## State (2026-12-02, final)
 
+- 12-02: AutoCroissant main 640445a6 (the pin; card tooling only: no deploy owed) + the wrap-up docs. Fork pin
+  `cards-20261202` = c5e1ebfe = fork main; shared venv @c5e1ebfe; fork venv rebuilt (`uv sync --group dev`). TTSCardMaker
+  main 00bf65da (the re-saves); the Desktop TC checkout is still 93e5892f (blobless: a fast-forward fetches the
+  changed pictures). Photoshop 2023's Maximize Compatibility is Never.
 - 11-26: AutoCroissant main 74d08d09 (card tooling only: no deploy owed) + the wrap-up docs; TTSCardMaker main 779aefd
   (the Workshop workflow) + Card sync's later commits; environment `workshop`, variable `WORKSHOP_ITEM_ID`.
 - AutoCroissant main 541feb9c + the wrap-up docs (skills, this plan, the report), deployed on the jetson at 5553f8da
@@ -240,7 +248,7 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 - CardBrowser main 4c1bd38 = pre-release v0.1.2.
 - Branches: every ref adjudicated in `docs/Finished/session-2026-11-22/branches.md` (SHAs in
   `scratch/s1122/wrap/branch_record.tsv`). GitHub holds only main, data, history, plates, previews (TC), main and
-  `archive/*` (AC), and the fork's main, `archive/*` and `cards-*` tags (newest `cards-20261123`) besides upstream's
+  `archive/*` (AC), and the fork's main, `archive/*` and `cards-*` tags (newest `cards-20261202`) besides upstream's
   own version tags.
 
 ## Owner

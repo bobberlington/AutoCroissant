@@ -5,7 +5,7 @@ description: "The record of AutoCroissant's settled investigations, dead ends, r
 
 # AutoCroissant Failure Archaeology
 
-Date of record: **2026-07-11**, extended **2026-10-19** (Entry 1 closed, Entry 10 added), **2026-10-20** (Entries 10.10-10.28), **2026-10-21** (10.29-10.30), **2026-10-25** (10.32: the pickles retired; the entries before it describe the pickle era), **2026-11-21** (10.38-10.43) and **2026-11-22** (10.44). Repo: `/Users/michaelsrouji/Desktop/AutoCroissant`, branch `main` (193 commits at a7a4bb3 when Entry 10 was written) plus archive branches `archive/ai-generation` and `archive/local-update-stats`, no CI (an offline pytest suite in `tests/` since 2026-10-20). Every claim below was verified against `git show` diffs, not commit messages — **messages here are sometimes jokes** (see "am forehead", Entry 8.4). When you extend this file, do the same.
+Date of record: **2026-07-11**, extended **2026-10-19** (Entry 1 closed, Entry 10 added), **2026-10-20** (Entries 10.10-10.28), **2026-10-21** (10.29-10.30), **2026-10-25** (10.32: the pickles retired; the entries before it describe the pickle era), **2026-11-21** (10.38-10.43), **2026-11-22** (10.44), **2026-11-26** (10.45) and **2026-12-02** (10.46). Repo: `/Users/michaelsrouji/Desktop/AutoCroissant`, branch `main` (193 commits at a7a4bb3 when Entry 10 was written) plus archive branches `archive/ai-generation` and `archive/local-update-stats`, no CI (an offline pytest suite in `tests/` since 2026-10-20). Every claim below was verified against `git show` diffs, not commit messages — **messages here are sometimes jokes** (see "am forehead", Entry 8.4). When you extend this file, do the same.
 
 Entry format, always:
 
@@ -1066,6 +1066,27 @@ c4caaf9, 10.26 in df01761; 10.20-10.25, 10.27 and 10.28 are the 2026-10-20 optim
   else the closest-look Types file or the picture kept as its own file; name alone only when either side has no look.
   Test: test_psd_links.py::test_row_name_needs_a_close_look. The 13 cards were left as they are (owner 11-26).
 
+### 10.46 Newer Photoshop crashed on cards without text layout (2026-12-01/02)
+
+- **Symptom**: a developer's Photoshop (26.5-28.0, Windows; newer than our 2023) crashed opening 7 Kirby cards
+  (Computer Virus, Dark Matter Swordsman, Fatty Whale, Final Dark Mind Eye, Holo Defense API, Butterfly, Crowned
+  Magolor) since TC 11e932ec (the `Card-sweep: strikes` sweep). Our Photoshop 2023 opened them.
+- **Root cause**: the fork's `text_edit.drop_strikes` (every story edit, TypeLayer redraw, AC `recolour`) deleted the
+  Txt2 story view's strikes (key 2: Photoshop's laid-out glyphs; stale strikes make 2023 draw the old layout, research
+  r1-3) but left its lines per paragraph (key 1). Photoshop 2025+ crashes at open on key 1 without key 2.
+  Not netverk (Photoshop 2020) and not paragraph feature 29.
+- **Evidence**: the developer opened Fatty Whale variants (12-02): A as 11e932ec left it crashes; B (keys 1 and 2
+  gone), C (strikes an empty list) and D (no Txt2) open. A's point-text stories (no key 1, no strikes) were the same
+  as B's. Round 2: Ice Staff (Txt2 v16), Tainted Lazarus (v14) and Computer Virus (v7, 24 stories) in form B all open.
+  Photoshop 2023 gate: 14 cards, original/old/new forms render the same (render dither only); its save restores the
+  strikes. D works but leaves the file in legacy text mode (13k px differ); dropping the whole view makes 2023 refuse it.
+- **Status**: fixed in the fork (c5e1ebfe, tag `cards-20261202`, AC 640445a6): `drop_strikes` deletes keys 1 and 2,
+  and key 1 already left without strikes. Tests: `test_drop_strikes_takes_lines_left_without_strikes`,
+  `test_a_story_edit_drops_the_layout`. The 198 PSDs the old form had reached were re-saved in Photoshop 2023 first
+  (TC 28e4eb31, fc661648, f138057b, b0cc4dcd, b051c9cc, 00bf65da). That re-save rewrites Txt2 to version 7: 25 cards
+  lost newer-Photoshop feature 91 values (owner: leave them). Never restore keys 1 without 2, and don't swap the
+  form for C or D.
+
 ## How to add an entry
 
 Use this template (the evidence bar — one mechanism must explain ALL observations including negatives, numbers predicted before measured — is owned by autocroissant-research-methodology; retired ideas from the idea lifecycle land here too):
@@ -1156,3 +1177,6 @@ still open), 10.43 (settled by the owner, the research rejects and their retries
 2026-11-22 settled: the JSX PNG exports, `taskpolicy -b`, research5's ship skips, the 11-08 pushes, the refused fork
 release, the retries not kept); the index row and date of record; query_ability's line. Checked at AC fdc718af, TC
 2838c3e8 (10.42's owner answer dated 11-21 ~23:58, the session brief).
+
+2026-12-02 (wrap-1201): Entry 10.46 (newer Photoshop crashed on lines per paragraph without strikes; fork
+`cards-20261202`). Checked at AC 640445a6, TC 00bf65da, fork c5e1ebfe.
