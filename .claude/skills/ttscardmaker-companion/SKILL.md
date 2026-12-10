@@ -575,7 +575,7 @@ and 94fd83c6 (Drawcia, NME Salesman worded shorter, no trailer). The local pre-p
 `batches/built.json` (as built on 0ade8c3d, the same changes; batch 7 rebuilt with Koro-Sensei as e36bdd33, checked
 in `batches/checks/7k/`), `batches/checks/<n>/` and `go/<batch>/` (the push logs). REPORT.md (369 cards on
 54125397) and owner-cards.md/.csv (375 on ad3008ba, without Koro-Sensei) were written before the final build. Also
-`opt-1104/round2-plan.json` `batch_procedure` (its 30-minute spacing superseded).
+`opt-1104/round2-plan.json` `batch_procedure` (its 30-minute spacing superseded; the file was deleted 12-09).
 
 ### 1.11 The Alt template rollout (2026-11-06)
 

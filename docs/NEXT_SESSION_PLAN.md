@@ -1,26 +1,32 @@
-# Next session plan (after 2026-12-02)
+# Next session plan (after 2026-12-02; housekeeping 12-09)
 
 ## Where to start
 
 Start in `~/Desktop/AutoCroissant`. Read memories `owner-decisions-2026-11-22` (and `-11-19`, `-11-15`, `-11-12`,
-`-11-10`), `resource-limits`, `secrets-never-printed`, `maintenance-pushes-silent`, `photoshop-no-interrupt`,
-`never-pkill-shell-snapshot`, `research-rounds-future`, `research-loop-records`, `workflow-bookkeeping-from-git`,
-`land-agents-owner-approval`, `eta-and-long-tail-verifies`, `card-app-project`, `jetson-server`, `jetson-reboot-hang`,
-`headless-browser-keychain`, `storage-space`, `persistent-work-paths`, `agent-model-preference`,
-`no-sendmessage-to-workflow-agents`, `owner-decisions-2026-11-26`, `tts-workshop-research`. 11-26 (a short session:
-the Bloons' ninja-star cause fixed in AC 74d08d09, the TTS Workshop item updated by Actions since TC 779aefd):
+`-11-10`, `-11-26`), `resource-limits`, `secrets-never-printed`, `maintenance-pushes-silent`, `photoshop-no-interrupt`,
+`never-pkill-shell-snapshot`, `research-rounds-future`, `workflow-lessons`, `card-app-project`, `jetson-server`,
+`jetson-reboot-hang`, `headless-browser-keychain`, `storage-space`, `persistent-work-paths`, `agent-model-preference`,
+`tts-workshop-research`, `ttscardmaker-integration`, `ttscardmaker-clone`, `newer-photoshop-layout-cache` (12-09: the
+memory was consolidated, 62 notes -> 55; the workflow notes are one note now). 11-26 (a short session: the Bloons'
+ninja-star cause fixed in AC 74d08d09, the TTS Workshop item updated by Actions since TC 779aefd):
 `docs/Finished/session-2026-11-26/README.md`. 12-01/02 (a short session: a developer's newer Photoshop crashed on
-cards without text layout; 198 PSDs re-saved, root fix fork `cards-20261202`; memories `owner-decisions-2026-12-01`,
-`dev-photoshop-2020-strikes`): `docs/Finished/session-2026-12-01/README.md`. What landed 11-21 23:40 to 11-23: `docs/Finished/session-2026-11-22/` (README,
-accepted.md, rejected.md, branches.md); the session before: `session-2026-11-10-21/`. That session's binding lines
-are in `~/Documents/Tools/wt/scratch/s1122/BRIEF.md`; the lasting ones are under Standing rules.
+cards without text layout; 198 PSDs re-saved, root fix fork `cards-20261202`): `docs/Finished/session-2026-12-01/README.md`.
+What landed 11-21 23:40 to 11-23: `docs/Finished/session-2026-11-22/` (README, accepted.md, rejected.md, branches.md);
+the session before: `session-2026-11-10-21/`. That session's binding lines are in
+`~/Documents/Tools/wt/scratch/s1122/BRIEF.md`; the lasting ones are under Standing rules.
 
-The Desktop TC clone (93e5892f, 06:20) and the fork's `~/Documents/Tools/psd-tools` (bb8c62fc, 07:17) were
-fast-forwarded to main on 11-23; the Desktop AC checkout follows the wrap-up docs' push. The last check is in
-`~/Documents/Tools/wt/scratch/s1122/wrap/final_state.md`. If one is behind, `git pull --ff-only` first (TC with
-`GIT_NO_LAZY_FETCH=1`). Nothing is in flight or half-landed: both ship3s landed (cards 00:36, actbake 01:12) and every
-owner answer of 11-23 too. `~/Documents/Tools/firstrepo.git` and the Discord archive are on the owner's external SSD:
-ask the owner to plug it in when a task needs them.
+**12-09 housekeeping (owner-approved, no code change; report `docs/Finished/session-2026-12-09/README.md`):** every project moved to the APFS volume `/Volumes/Work` (no
+Spotlight, no FSEvents log); `~/Desktop/AutoCroissant`, `~/Desktop/TTSCardMaker`, `~/Documents/Tools` (with `wt/`)
+and `~/std-work-1107` are symlinks into it: keep using them, put new work folders on the volume (global CLAUDE.md).
+Photoshop JSX and Chrome opening files there is untested: if `app.open` fails, tell the owner. The Desktop TC clone was
+re-cloned blobless at main e5259412 with only main's blobs (memory `ttscardmaker-clone`), and `~/.cache/autocroissant-tests`
+was deleted: the first AC suite fails the tests that read old card blobs and prints ONE batched fetch command; run it,
+then rerun. Finished scratch was deleted (`scratch/s1209/deleted.txt`), including the old optimization rounds'
+`opt-round3/`, `opt-round4/` and `opt-1104/` plans, and the timelines script's store `~/Documents/Tools/history.git` (`scripts/history_branch.py` re-creates it from GitHub). TC work now opens only from this repo (TC's own memory was merged).
+
+`git pull --ff-only` both checkouts first (TC with `GIT_NO_LAZY_FETCH=1`; a blob it lacks is fetched in one batch).
+Nothing is in flight or half-landed. `firstrepo.git` and the Discord archive are on the owner's external SSD: ask the
+owner to plug it in when a task needs them.
 
 ## Starting prompt
 
@@ -75,8 +81,7 @@ series and Smoldering (owner 12-13), the 11 rulebook typos (owner 18, 23), the f
 fork CI cut to 2 jobs (owner 25; fork bb8c62fc, Tests 45203571689 green, so 1b970405's red run needs no rerun), the
 Desktop TC repack (owner 6: 1189 packs -> 2, fsck ok), the s1109 bundles, CardBrowser v0.1.2.
 
-- [x] **TTS Saves folder**: main's save at 93e5892f (after both typo pushes) copied in 11-23 08:18; the old test
-      save was deleted 01:40. Re-copy after the next save change.
+- [x] **TTS Saves folder**: main's save at e5259412 copied in 12-09 20:54. Re-copy after the next save change.
 - [ ] **D24**: the stoogedings build number in the font's name at the next real font build (owner 11-22: no build
       just for it).
 - [ ] **CardBrowser** v0.1.2 (main 4c1bd38): quiet (owner 11-22); the owner tells the makers; Linux only if a maker
@@ -84,9 +89,9 @@ Desktop TC repack (owner 6: 1189 packs -> 2, fsck ok), the s1109 bundles, CardBr
 
 ### Waiting on events
 
-- [ ] **The first automatic Workshop upload** (TC `workshop.yml`, 11-26): a Card sync run that changes the save, then
-      one Workshop run 10 minutes later (`result=updated`). If a save change goes un-uploaded (workflow_run may not fire
-      for Card sync runs other workflows start), add `gh workflow run workshop.yml` to card-sync.yml's save points.
+- [x] **The first automatic Workshop upload**: proven 11-27 (run 45931742919, `result=updated`); 47 automatic runs
+      green to 12-10. If a save change ever goes un-uploaded (workflow_run may not fire for Card sync runs other
+      workflows start), add `gh workflow run workshop.yml` to card-sync.yml's save points.
 - [ ] **The Steam token's first renewal**: from 2027-05-25 (expiry 2027-06-24) a run renews it and saves it with
       `WORKSHOP_SECRETS_TOKEN` ("login token renewed until ... and saved" in the steam step).
 - [ ] The next website text edit or guard redraw after AC 640445a6 (`cards-20261202`): the edited story keeps no Txt2
@@ -127,7 +132,7 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 - **Commits**: to main in both repos; `work/*` only in flight, deleted after (SHAs recorded, unlanded tips bundled).
   Very short messages, author MichaelJSr, no Claude attribution (`git log --format=%B <range> | grep -ic co-authored`
   prints 0 before any push; plumbing bypasses the hook). Never `git stash`, never force-push a main. Persistent paths
-  only (`~/Documents/Tools/wt/`, `~/std-work-1107/`). Never run a script with a Desktop checkout as its working folder;
+  only (`~/Documents/Tools/wt/`, `~/std-work-1107/`, both on `/Volumes/Work`). Never run a script with a Desktop checkout as its working folder;
   outputs to absolute paths under the session's scratch (11-22: a script wrote into the Desktop AC tree).
 - **Load** (owner 11-22: "Always keep it low"): heavy work (tests, bakes, renders, builds, Chrome) under `nice -n 15`;
   while `pgrep -x RotMGExalt.real` finds the game, `taskpolicy -c utility nice -n 15`, never `taskpolicy -b` (it pins
@@ -144,7 +149,8 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   ESBUILD=~/Documents/Tools/wt/scratch/esbuild/node_modules/.bin/esbuild ~/.venvs/ac-py314-fork/bin/python -m pytest
   -n 3 -q -p no:cacheprovider tests`, never with GIT_NO_LAZY_FETCH exported. `AC_SITE_SRC`: a sparse TC tree at or
   after TC main (`.github site TTS/Global.lua TTS/checks Global.xml decks.json`; without `TTS/checks` the run stops,
-  conftest `SITE_NEEDS`). 1350 passed at the final heads (AC 541feb9c + TC daca7927, 11-23). Flaky under heavy
+  conftest `SITE_NEEDS`). 1350 passed at the final heads (AC 541feb9c + TC daca7927, 11-23; 12-02 too). Since the
+  12-09 re-clone, the first run names the old blobs the clone lacks and prints one batched fetch: run it once. Flaky under heavy
   load, re-run alone before calling a red real:
   `test_card_guards::test_the_checks_reports_come_once_that_job_ends` (reads checks.result as soon as the file exists)
   and `::test_the_bot_clone_and_records_run_here` (waits 15 s for a clone); the two timing tests of 11-21 hold since AC
@@ -173,8 +179,8 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   there; a blob it lacks is read from the work clone. Only a land step moves it: `fetch origin main` and `merge
   --ff-only` with lazy fetch off, when clean, the new blobs copied in from the work clone (`git hash-object -w`).
   `git write-tree` needs `--missing-ok`; refresh `origin/data` with `git fetch origin +data:refs/remotes/origin/data`;
-  a fetch on top of local commits makes promisor duplicates (dedup at a quiet time, memory
-  `partial-clone-fetch-packs`). The 11-23 final cleanup handled `tc-1122` (`scratch/s1122/wrap/final_state.md`).
+  a fetch on top of local commits makes promisor duplicates (dedup at a quiet time, memory `ttscardmaker-clone`).
+  Delete the session's work clone at the wrap-up.
 - **Shipping**: locks `mkdir ~/Documents/Tools/wt/scratch/s1107/ac-push.lock` / `tc-push.lock` (`|| exit 1`; trap the
   rmdir once held; never wait more than 90 minutes: report). TC first when the AC tests read the changed site or
   workflows; a TC push holds its lock until every run it started has finished (`scratch/s1108/watch_runs.sh`, exit 1
@@ -231,20 +237,22 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 - **Discord archive and timelines**: never copy message text into a repo; `firstrepo.git` is kept (never deleted).
 - **Dead code** is deleted (owner 10-23, 11-12), except the owner's KEEP picks (`owner-decisions-2026-11-12`).
 
-## State (2026-12-02, final)
+## State (2026-12-02, final; checkouts as of 12-09)
 
+- 12-09: TTSCardMaker main e5259412 (Card sync's commits since 00bf65da); data 7920e45e, plates 4437e491, previews
+  ce568f04, history b8e865a8. The Desktop TC checkout is a fresh blobless clone at e5259412 (12-09). AutoCroissant
+  main = this plan's commit; jetson still 5553f8da (nothing bot-loaded changed).
 - 12-02: AutoCroissant main 640445a6 (the pin; card tooling only: no deploy owed) + the wrap-up docs. Fork pin
-  `cards-20261202` = c5e1ebfe = fork main; shared venv @c5e1ebfe; fork venv rebuilt (`uv sync --group dev`). TTSCardMaker
-  main 00bf65da (the re-saves); the Desktop TC checkout is still 93e5892f (blobless: a fast-forward fetches the
-  changed pictures). Photoshop 2023's Maximize Compatibility is Never.
+  `cards-20261202` = c5e1ebfe = fork main; shared venv @c5e1ebfe; the fork checkout's own `.venv` and build outputs were deleted 12-09 (rebuild: `uv sync --group dev`). TTSCardMaker
+  main 00bf65da (the re-saves). Photoshop 2023's Maximize Compatibility is Never.
 - 11-26: AutoCroissant main 74d08d09 (card tooling only: no deploy owed) + the wrap-up docs; TTSCardMaker main 779aefd
   (the Workshop workflow) + Card sync's later commits; environment `workshop`, variable `WORKSHOP_ITEM_ID`.
 - AutoCroissant main 541feb9c + the wrap-up docs (skills, this plan, the report), deployed on the jetson at 5553f8da
   (42 commands, 777 cards; nothing the bot loads changed after it). Fork pin `cards-20261123` = baa9a901 (11-22's
   `cards-20261122` = e5915747: dead code out, linked pictures with smart filters and warps redrawn; 11-23: Reduce
   Noise); fork main bb8c62fc (docs and the 2-job CI since the tag); shared venv @baa9a901.
-- TTSCardMaker main 93e5892f; data 9fc74401 (11-23 06:12: psd_details VERSION 15; card_checks 769 records, 0 hand,
-  33 bars, 0 name, 0 unredrawable); branches `history` b8e865a8, `plates` 01e56f95, `previews` ce568f04.
+- 11-23: TTSCardMaker main 93e5892f; data 9fc74401 (psd_details VERSION 15; card_checks 769 records, 0 hand,
+  33 bars, 0 name, 0 unredrawable).
 - CardBrowser main 4c1bd38 = pre-release v0.1.2.
 - Branches: every ref adjudicated in `docs/Finished/session-2026-11-22/branches.md` (SHAs in
   `scratch/s1122/wrap/branch_record.tsv`). GitHub holds only main, data, history, plates, previews (TC), main and
@@ -371,6 +379,6 @@ alert or next-post check for the forum votes (11-16); linking 'die', 'defeated' 
 comp-bar zero-row picture speed-up (11-21); a local bake in CardBrowser and a "use my local folder" site feature
 (11-20); changing /query's exact finds of `MDW/` and `Types/` PNGs (11-22); a font build only for D24 (11-22). Research
 ideas accepted and rejected: the titles in `docs/Finished/session-2026-11-22/` and `session-2026-11-10-21/`
-(accepted.md, rejected.md with its dropped rows; don't re-propose). Older:
-the `dropped` lists of `opt-round3/plan.json`, `opt-round4/plan.json`, `opt-1104/round2-plan.json`,
-`~/Documents/Tools/wt/scratch/opt/PLAN.md` §(b); parked ideas: `docs/Finished/session-2026-10-24/README.md`.
+(accepted.md, rejected.md with its dropped rows; don't re-propose). Older: `~/Documents/Tools/wt/scratch/opt/PLAN.md`
+§(b); parked ideas: `docs/Finished/session-2026-10-24/README.md` (the `dropped` lists of the `opt-round3`, `opt-round4`
+and `opt-1104` plans were deleted with their scratch on 12-09).

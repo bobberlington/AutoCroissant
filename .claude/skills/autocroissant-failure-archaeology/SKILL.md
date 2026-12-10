@@ -909,7 +909,7 @@ c4caaf9, 10.26 in df01761; 10.20-10.25, 10.27 and 10.28 are the 2026-10-20 optim
   (`write-tree --missing-ok`); (c) its `batch_push.sh` and `chain.sh` are bash; (d) `go/b1/`: the check done 23:43,
   the push of 1.23 GB (1,228,532,202 bytes) done 00:05; batches 2 and 3 (1.27 GB each) about 6 minutes each
   (`go/b2/`, `go/b3/`: push.log 00:18-00:24, 00:36-00:42); (e) commands/card_guards.py `check`; goday-r1-1 in the
-  round-4 plan (`opt-round4/plan.json` `go_day`; `opt-1104/round2-plan.json`'s `batch_procedure` cites it); (f) `scratch/futura-research/`, `ring-sweep-final/owner-cards.md`; Koro-Sensei
+  round-4 plan (`opt-round4/plan.json` `go_day`, cited by `opt-1104/round2-plan.json`'s `batch_procedure`; both deleted 12-09); (f) `scratch/futura-research/`, `ring-sweep-final/owner-cards.md`; Koro-Sensei
   landed in batch 7 (TC e43b7f3c) once MDW's Futura-Bold was installed (with it: Lucida Grande Bold, Rockwell Bold,
   Elephant Italic, Myriad Arabic and Roboto Black).
 - **Design reversals the same days** (owner): the ring beside the pill (website only, TC 675e4bda, about 1.3 em)
@@ -1003,7 +1003,7 @@ c4caaf9, 10.26 in df01761; 10.20-10.25, 10.27 and 10.28 are the 2026-10-20 optim
 - **Root cause**: Belisa plumilla manual's ':' is an empty glyph (Ancient Fuelweaver, Wickerbottom, Crock Pot);
   MechanicalFREE has no punctuation or digits (Holo Defense API). Gasoline's literal re-set to Cuphead Memphis (owner
   11-19) failed the same way (no '+' or '/' there, and a 7th line).
-- **Evidence**: s1110/cardfix-1116-d15/ (session scratch); Gasoline variant E/B, TC f52f4a53 (those glyphs stay in
+- **Evidence**: s1110/cardfix-1116-d15/ (session scratch, deleted 12-09); Gasoline variant E/B, TC f52f4a53 (those glyphs stay in
   stoogedings; 'Card-sweep: fonts').
 - **Status**: the four cards stay as they are (owner 11-17). The owner's directed bake fix LANDED 2026-11-22 (x31, third
   build; AC 76b171cb + e56b259c, TC f5acb468, bc52b0da; ship d-actbake, AC 6db56432): a typed character the line's font
