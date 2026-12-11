@@ -129,6 +129,9 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   Asked for questions: only the uncertain ones, pictures in the page. Agents on Opus or lower; one Agent per build.
   Owner picks are never dropped: a review may only flag them. A land agent needs the owner's words quoted, or land
   inline.
+- **API credits (owner 12-10)**: a Fable push review on credits before every code push in both repos
+  (change-control non-negotiable 9). Judges, skeptics' verdicts and the wrap-up completeness check run as Fable on
+  credits (judge and skeptic roles in `.claude/credits-roles/`; research-methodology "Seats on API credits"). Spend freely; nothing is asked first.
 - **Commits**: to main in both repos; `work/*` only in flight, deleted after (SHAs recorded, unlanded tips bundled).
   Very short messages, author MichaelJSr, no Claude attribution (`git log --format=%B <range> | grep -ic co-authored`
   prints 0 before any push; plumbing bypasses the hook). Never `git stash`, never force-push a main. Persistent paths

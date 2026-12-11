@@ -310,6 +310,15 @@ kept and landed, the fork lens down from 46 unredrawable pictures to 1, then 0 w
 
 - **A round per lane**: finders propose (what, evidence, risk); a builder builds each on its own branch and worktree; a
   fresh skeptic reproduces the gain and hunts regressions; kept ones merge into `work/<lane>`. Ship every 4 rounds.
+- **Seats on API credits** (owner 2026-12-10): text-only seats run as Fable through `claude-credits` (MCP
+  `credits_review`, or `claude-credits review` from a workflow agent's Bash), never as Fable agents. Role files in
+  `/Volumes/Work/AutoCroissant/.claude/credits-roles/` (absolute paths). Judges: two separate calls with
+  `judge.md`, each given only the evidence (diff, before/after renders as `-i`, notes), neither the other's verdict;
+  the action goes ahead only on two `YES (certain)`. Skeptic: an Opus agent reproduces and measures, writing a report
+  (before/after numbers, test results, renders for anything drawn) to a scratch file; the verdict is then e.g.
+  `claude-credits review -q "<claim>" --role-file <dir>/skeptic.md --diff 'origin/main...work/<lane>-r<n>-<i>' --repo
+  <wt> --text-file <report>` (KEEP, REJECT, or NEED: a measurement to take, then ask again). Read a verdict as a lead:
+  check its claims against the code before acting.
 - **The owner's bar (2026-11-16)**: only what a person would notice: a wrong card, picture, mock-up, preview or bot
   answer fixed (name them), a real failure or flaky red fixed (name the runs), or at least 5 s or 10% off something a
   person waits for. Small trims and refactors are not proposed.
@@ -401,3 +410,5 @@ the past tense. Checked at AC ea0db694, TC 0cb95c33.
 
 2026-11-23 (wrap-1122): §7 the 2026-11-22 session (8 rounds a lane, its counts, the fork lens to 0), finders' time,
 ship from git, the budget held. Checked at AC 541feb9c, TC 25077c28.
+
+2026-12-10 (owner): §7 "Seats on API credits": judges and skeptics' verdicts as Fable on credits (`.claude/credits-roles/`).
