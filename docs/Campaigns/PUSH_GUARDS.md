@@ -1260,8 +1260,9 @@ without it, `test_workflow_shape` and `test_a_recompression_is_no_new_image_vers
 - **The guards** (`card_guards`): every card PNG a push brought by a person (a pair's PNG, a PNG pushed alone, the
   numbered PNGs, a numbered PNG pushed alone: case `numbered`, or in the `png-deleted` entry when the push deleted the
   main PNG: one entry per PSD) is a write of kind `recompress` when it shrinks by more than `RECOMPRESS_MIN` (10%) and
-  `RECOMPRESS_BYTES` (64 KiB); it rests on that PNG alone (and only it rests on a pushed numbered PNG: the main PNG's
-  re-export never reads those), lands in the one bot commit ("Card guards: 2 PNGs recompressed (push ...)", one
+  `RECOMPRESS_BYTES` (64 KiB); it rests on that PNG alone (a pushed numbered PNG has only its own writes rest on it: this
+  one, or since 2026-12-25 a silent fix's redraw, `_pushed_pictures`: when the PNG shows the pushed PSD as its picture and
+  nothing on it is visibly apart, else the PSD lands without the redraw and the PNG stays as pushed), lands in the one bot commit ("Card guards: 2 PNGs recompressed (push ...)", one
   `Recompressed: <path>` trailer each), is in the comment ("Fat.png recompressed losslessly (8.7 MB -> 1.8 MB, the same
   pixels)") and never on Discord, nor when it did not land. A failure (a blob unreadable, oxipng raising anything) is a
   comment note ("Fat.png not recompressed (...)"), never the card's error. The PNGs the bot writes (`png_export.encode`, a

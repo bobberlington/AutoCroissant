@@ -2100,25 +2100,42 @@ def _pictures(path, badge=(0, 0, 200), two=(0, 200, 0)) -> dict:
     return out
 
 
-def test_a_silent_fix_follows_into_every_picture_it_moves(cards, tmp_path, monkeypatch):
-    """A silent pixel fix that moves picture 2's own layer alone goes into its PNG."""
+@pytest.mark.parametrize("fix, pushed, lands", [({"two": (0, 255, 0)}, "", True), ({"badge": (0, 0, 255)}, "as drawn", True),
+                                                ({"badge": (0, 0, 255)}, "with its maker's own change", False)])
+def test_a_silent_fix_follows_into_every_picture_it_moves(cards, tmp_path, monkeypatch, fix, pushed, lands):
+    """A silent pixel fix goes into the PNG of every picture it moves: picture 2's alone, and those the push brought. A
+    pushed picture 2 with its maker's own change, or one pushed again before Land, is never written: the PSD lands plain."""
     root = cards[0]
     rel, png, two = (f"{FOLDER}/{name}" for name in ("Pics.psd", "Pics.png", "Pics2.png"))
     for path, image in zip((png, two), _pictures(root / rel, badge=(0, 200, 200)).values()):
         _png(root, path, image)
     start = _commit(root, "Pics", author="Alice")
-    _pictures(root / rel)
+    for path, image in zip((png, two), _pictures(root / rel).values()) if pushed else ():
+        if path == two and not lands:
+            ImageDraw.Draw(image).rectangle((40, 60, 50, 70), fill=(255, 0, 255))
+        _png(root, path, image)
+    if not pushed:
+        _pictures(root / rel)
     head = _commit(root, "Pics again", author="Alice")
-    _pictures(tmp_path / "fixed.psd", two=(0, 255, 0))
+    _pictures(tmp_path / "fixed.psd", **fix)
     fixed = cg.standards.Fixed(data=(tmp_path / "fixed.psd").read_bytes(), plain=(root / rel).read_bytes() + b"\0",
-                               redrawn={"status words": ["Name #2"]})
+                               redrawn={"status words": ["Badge"]})
     monkeypatch.setattr(cg.standards, "pixel_kinds", lambda psd, kinds=(), *a, **k: () if kinds else ("status words",))
     monkeypatch.setattr(cg.standards, "fix", lambda *a, **k: fixed)
     (entry,) = cg.check(str(root), head, start, mode="on", out=str(tmp_path / "out"), workers=1)["cards"]
-    assert next(w["sha"] for w in entry["writes"] if w["path"] == rel) == blob_sha(fixed.data) and entry["told"] == []
+    assert next(w["sha"] for w in entry["writes"] if w["path"] == rel) == blob_sha(fixed.data if lands else fixed.plain)
+    assert not entry["error"] and entry["told"] == [] and entry["pushed"] == ([two] if pushed else [])
+    if not lands:
+        assert [w for w in entry["writes"] if w["kind"] == "png"] == []
+        return
     after = {path: Image.open(tmp_path / "out" / "files" / path).convert("RGB") for path in (png, two)}
-    assert [(im.getpixel((20, 70)), im.getpixel((20, 10))) for im in after.values()] == [
-        ((0, 0, 200), (255, 255, 0)), ((0, 0, 200), (0, 255, 0))]
+    badge, name = fix.get("badge", (0, 0, 200)), fix.get("two", (0, 200, 0))
+    assert [(im.getpixel((20, 70)), im.getpixel((20, 10))) for im in after.values()] == [(badge, (255, 255, 0)), (badge, name)]
+    _png(root, two, card())                                 # its maker's newer picture 2
+    newer = _commit(root, "Pics2 again", author="Alice")
+    report = cg.land(str(tmp_path / "out" / "plan.json"), local=str(root))
+    assert report["included"] == [["Pics", rel]] and _git(root, "rev-parse", f"{report['sha']}:{rel}") == blob_sha(fixed.plain)
+    assert _git(root, "rev-parse", f"{report['sha']}:{two}") == _git(root, "rev-parse", f"{newer}:{two}")
 
 
 def test_a_redrawn_psd_lands_plain_without_its_png(tmp_path, monkeypatch):

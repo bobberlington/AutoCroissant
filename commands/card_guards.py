@@ -1280,10 +1280,10 @@ def _run(source: Source, job: Job, context, parser, out: str, result: Result, ea
             kept = ": kept as pushed" if measured.get("kept") else ""      # the fork cannot draw it (kofix 11-11)
             result.notes.append((f"{basename(job.png)} could not be checked against the PSD ({measured.get('why')}){kept}",
                                  False))
-        if "render" in kept and job.case != "whole":
+        if measured.get("rendered") and job.case != "whole":
             checked = dict(result.r10)
             try:
-                _went_back(source, job, result, png, kept["render"], out, shown, old, new, faces)
+                _went_back(source, job, result, png, kept["image"], out, shown, old, new, faces)
             except Exception:                   # best effort: R10 stands as checked
                 print(format_exc(), file=stderr)
                 result.r10 = checked
@@ -1315,6 +1315,8 @@ def _run(source: Source, job: Job, context, parser, out: str, result: Result, ea
         result.pixel_left = list(fixed.pixel_left)
         redraws = bool(fixed.rewrapped or fixed.redrawn)
         _collect()                              # before the redraw drops a re-exported PNG's recompression
+        if fixed.data and redraws:
+            shown.update(_pushed_pictures(source, job, new))
         redrawn = bool(fixed.data) and redraws and _rewrapped_pngs(out, result, new, fixed, shown, faces)
         data = fixed.plain if redraws and not redrawn else fixed.data
         if data and data != new_bytes:
@@ -1518,6 +1520,24 @@ def _pair_pictures(source: Source, job: Job, result: Result, old, new, out: str,
             shown[path] = png_export.open_png(data)
         elif data is None:                      # it shows the pushed PSD already
             shown[path] = image
+
+
+def _pushed_pictures(source: Source, job: Job, new) -> dict:
+    """{path: image} of the numbered PNGs the push brought that show the pushed PSD, each checked as its picture
+    (png_check) and nowhere visibly apart from it (png_changes' rule): a redraw follows into them, never over a maker's
+    own change."""
+    found = {}
+    for path, n in picture_numbers(new, [*job.numbered, *job.pushed]).items():
+        if path not in job.pushed:
+            continue
+        kept: dict = {}
+        try:
+            png = png_export.open_png(source.blob(job.pushed[path]))
+            if png_export.png_check(new, png, kept, n).get("ok") and not changed_area(_rgba(png), _rgba(kept["image"])).any():
+                found[path] = png
+        except Exception:                       # unread: no redraw reaches it
+            print(format_exc(), file=stderr)
+    return found
 
 
 def follow_dups(data: dict, source: Source, out: str) -> None:
@@ -2644,14 +2664,15 @@ def message(landed: list, after: str, renamed: Optional[dict] = None) -> str:
 
 def _rests_on(entry: dict, write: dict) -> list:
     """The paths a write rests on: a PSD fix (0 pixels, or an R8 redraw: see _drawn) on its PSD alone, a recompressed PNG
-    on itself, a PNG on the whole card (PSD, PNG, numbered) but the numbered PNGs the push brought (only their
-    recompressions rest on them)."""
+    on itself, a PNG on the whole card (PSD, PNG, numbered) but the other numbered PNGs the push brought (only their own
+    writes rest on them)."""
     if write["kind"] == "psd":
         return [write["path"]]
     if write["kind"] in ("file", "delete", "font"):     # a linked file with the card whose conversion makes or frees it; a font
         return [write["path"]] + ([entry["psd"]] if entry.get("psd") else [])
     pushed = set(entry.get("pushed", ()))
-    return [write["path"]] if write["kind"] == "recompress" else sorted(p for p in entry["expect"] if p not in pushed)
+    return [write["path"]] if write["kind"] == "recompress" else sorted(p for p in entry["expect"]
+                                                                        if p not in pushed or p == write["path"])
 
 
 class Head:

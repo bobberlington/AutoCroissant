@@ -1446,13 +1446,14 @@ def export_new(new: PSDImage) -> Export:
     return result
 
 
-def png_check(psd: PSDImage, png: Image.Image, keep: Optional[dict] = None) -> dict:
+def png_check(psd: PSDImage, png: Image.Image, keep: Optional[dict] = None, n: int = 1) -> dict:
     """
-    R10: the PNG against its PSD's composite, converted as voted (icc_vote over this pair), within the bar. A PSD with no
-    stored image (Maximize Compatibility off), or a tagged one saved showing another picture: the fork's render of the
-    whole card as picture 1 (its render record's blends and vote, else voted over the renders: _render_voted), not past
-    the parity floor ("rendered": True); keep["render"] gets it. Picture 1 hiding a layer tagged for it (R12): unchecked.
-    A layer the fork cannot draw (_undrawn): unchecked, "kept" (the pushed PNG stays).
+    R10: the PNG (picture n: 1 Name.png, N NameN.png) against its PSD's composite, converted as voted (icc_vote over this
+    pair), within the bar. A PSD with no stored image (Maximize Compatibility off), or a tagged one saved showing another
+    picture: the fork's render of the whole card as picture n (its render record's blends and vote, else voted over the
+    renders: _render_voted), not past the parity floor ("rendered": True). keep["image"] gets what the PNG was compared
+    with. A picture hiding a layer tagged for it (R12): unchecked. A layer the fork cannot draw (_undrawn): unchecked,
+    "kept" (the pushed PNG stays).
 
     Returns:
         {"ok": bool or None (another size, not 8-bit RGB, R12's hidden tag, undrawn), "icc", "bad_pct", "mean", "max",
@@ -1463,26 +1464,29 @@ def png_check(psd: PSDImage, png: Image.Image, keep: Optional[dict] = None) -> d
     what = _undrawn(psd)
     if what:
         return {"ok": None, "why": UNDRAWN.format(what=what), "kept": True}
-    hidden = _hidden(psd, 1)
+    hidden = _hidden(psd, n)
     if hidden:
         return {"ok": None, "why": hidden}
-    composed = composite(psd) if psd_edit.saved_view(psd) == 1 else None   # untagged: 1
+    composed = composite(psd) if psd_edit.saved_view(psd) == n else None   # untagged: 1
     if composed is None:
         if _no_composite(psd) is not None:
             return {"ok": None, "why": "not 8-bit RGB"}
         scratch = Export("current")
-        with variant_view(psd, 1):          # Name.png is picture 1 (untagged: as saved)
+        with variant_view(psd, n):          # untagged: as saved
             icc, render = _render_voted(psd, (0, 0, psd.width, psd.height), psd_edit.export_icc(psd, png),
                                         psd_edit.icc_vote(psd, png), png, scratch, png)
         render = like_mode(render, png.mode)
         if keep is not None:
-            keep["render"] = render
+            keep["image"] = render
         measured = _stats(_diff(render, png))
         return {"ok": not psd_edit._past_floor(measured), "icc": icc_mode(psd, icc), "rendered": True, **measured}
     if composed.size != png.size:
         return {"ok": None, "why": "another size"}
     icc = psd_edit.export_icc(psd, png)
-    measured = _stats(_diff(like_mode(convert(psd, composed, icc), png.mode), png))
+    image = like_mode(convert(psd, composed, icc), png.mode)
+    if keep is not None:
+        keep["image"] = image
+    measured = _stats(_diff(image, png))
     return {"ok": _within(measured), "icc": icc_mode(psd, icc), **measured}
 
 
