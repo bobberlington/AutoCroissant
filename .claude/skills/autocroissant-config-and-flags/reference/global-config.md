@@ -9,8 +9,7 @@ Whole file, 45 lines on 2026-10-23 (verify: `cat global_config.py`). Three const
 Actions can run `python -m commands.tts_save` and the build on their checkout without a symlink); `AUTOCROISSANT_BOT_CLONE`
 went with the pickle seed on 2026-10-25. Modules also read a few environment variables themselves:
 `PSD_TOOLS_FONT_DIRS` (`FONT_DIRS_ENV`: card_bake, font_check), `RUNNER_TEMP` (card_bake's work dir in the Action),
-`GITHUB_TOKEN` (the Actions' token when config.py gives none: github_api.token_from_env, git_commit.token),
-`DISCORD_ARCHIVE` / `DISCORD_MATCH_REPO` (the Discord archive CLIs) and `SSH_AUTH_SOCK`
+`GITHUB_TOKEN` (the Actions' token when config.py gives none: github_api.token_from_env, git_commit.token) and `SSH_AUTH_SOCK`
 (tts_save words its SSH-push error with it). repo_history passes the environment to git with `batch_overrides`
 (GIT_TERMINAL_PROMPT=0, ssh BatchMode) and card_history with `GIT_NO_LAZY_FETCH=1`. Verify:
 `grep -rn environ --include="*.py" commands/ main.py global_config.py`:

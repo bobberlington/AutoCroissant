@@ -177,8 +177,8 @@ Configuration, Helper Functions, Public API Functions, Initialization, Module Ex
    `card_repo = CardRepository()` + `init_query` at query_card.py:2433-2434).
 8. **`# Module Exports` banner + `__all__`** — every bot command module ends with
    an explicit `__all__` list (even help.py, whose `__all__ = ['print_help']`),
-   except utils.py (the shared toolbox), backup and card_grid; 16 card-side modules (the timelines tools,
-   ability_place, era_bars, ...) have none either (2026-11-21).
+   except utils.py (the shared toolbox), backup and card_grid; some card-side modules (ability_place,
+   ...) have none either.
 
 Sanctioned variants (don't "normalize" them): analytics.py keeps its globals in a
 `# Global State` section near the top (analytics.py:72) and adds topical banners between

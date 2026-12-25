@@ -148,7 +148,7 @@ mask off or white): 1 -> 0 (Card checks 45169866141, cards='Burly Bomb', data b9
 
 ### Card timelines (2026-11-17)
 
-Built and published by hand on the Mac (`python -m commands.discord_preview build`, `check`, then
+Closed; the tools are on branch `archive/card-timelines` (2026-12-25). Built and published by hand on the Mac (`python -m commands.discord_preview build`, `check`, then
 `python scripts/history_branch.py --push`); no workflow. Data flow: autocroissant-architecture-contract (d); design and
 status: docs/Future/CARD_TIMELINE.md.
 

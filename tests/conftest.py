@@ -60,7 +60,6 @@ def _git_config():
 _git_config()
 environ.pop("GIT_NO_LAZY_FETCH", None)                    # fixture clones fetch their blobs; clone reads set it (no_lazy)
 environ["PSD_DIRTY_VERIFY"] = "1"                         # gate_dirty renders whole too: raises on any difference
-environ["TIMELINES_FIRST_GIT"] = "/dev/null/firstrepo.git"  # the machine's first-repo store never counts (a test gives its own)
 
 
 def _no_fork():
@@ -390,7 +389,6 @@ def offline(monkeypatch, tmp_path):
     for queue in queues:                                                 # main imports them by name: clear, never replace
         queue.clear()
     yield
-    environ.pop("GIT_NO_LAZY_FETCH", None)                               # a script's process-wide set (oldgit_index) ends here
     for queue in queues:
         queue.clear()
     bake = sys.modules.get("commands.card_bake")

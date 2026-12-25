@@ -1,5 +1,7 @@
 # Card timelines from Discord
 
+**Tools:** on branch `archive/card-timelines` since 2026-12-25, with their tests (the project closed 2026-11-21).
+
 **Status:** stage 3 done, S10 publish (2026-11-17: the owner's last answers applied, the tools read only the first
 repo's store, the eras readers in `scripts/era_readers.py`), S10B (11-17 evening: Pacific Created, the Meme rows, the
 minion label rule, history pictures from the branch, compare two versions; authors in `commands/timeline_authors.json`): mined, old repo indexed, matcher run over every

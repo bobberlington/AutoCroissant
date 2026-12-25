@@ -688,7 +688,7 @@ Not part of the five, and not read-only in the same sense (most need a sandbox c
 | Profiling and benches | `.claude/skills/autocroissant-diagnostics-and-tooling/scripts/optimization/import_ns.py` (sandbox root as first argument) | Import time and RSS; results in `docs/Finished/optimization-pass-2026-10-20/profile.md` and `network-speed-results.md` on that branch |
 | Skill line-ref check | `.claude/skills/autocroissant-diagnostics-and-tooling/scripts/optimization/grepcheck.py` runs every quoted grep; `provcheck.py` checks the line numbers after them | Stale `file:line` references after code moves |
 | Repo growth (2026-11-11, owner) | `python scripts/repo_growth.py CLONE [WEEKS]` or `CLONE BASE..HEAD` | What main's history adds a week by writer and file type, or what a range adds before a sweep's push; read-only, never a fetch |
-| Card timelines tools (2026-11-13..19) | `scripts/history_branch.py`, `apply_rulings.py`, `oldgit_*.py`, `era_readers.py`, `timeline_text.py` (+ its Swift OCR reader) | Build and publish the `history` branch, apply the owner's answers, read the first repo; by hand on the Mac (docs/Future/CARD_TIMELINE.md) |
+| Card timelines tools (2026-11-13..19; on branch `archive/card-timelines` since 2026-12-25) | `scripts/history_branch.py`, `apply_rulings.py`, `oldgit_*.py`, `era_readers.py`, `timeline_text.py` (+ its Swift OCR reader) | Build and publish the `history` branch, apply the owner's answers, read the first repo; by hand on the Mac (docs/Future/CARD_TIMELINE.md) |
 
 ### Optimization-pass scripts
 
