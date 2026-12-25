@@ -1,4 +1,4 @@
-# Next session plan (after 2026-12-02; housekeeping 12-09)
+# Next session plan (after 2026-12-02; housekeeping 12-09 and 12-24)
 
 ## Where to start
 
@@ -20,9 +20,16 @@ Spotlight, no FSEvents log); `~/Desktop/AutoCroissant`, `~/Desktop/TTSCardMaker`
 and `~/std-work-1107` are symlinks into it: keep using them, put new work folders on the volume (global CLAUDE.md).
 Photoshop JSX and Chrome opening files there is untested: if `app.open` fails, tell the owner. The Desktop TC clone was
 re-cloned blobless at main e5259412 with only main's blobs (memory `ttscardmaker-clone`), and `~/.cache/autocroissant-tests`
-was deleted: the first AC suite fails the tests that read old card blobs and prints ONE batched fetch command; run it,
-then rerun. Finished scratch was deleted (`scratch/s1209/deleted.txt`), including the old optimization rounds'
+was deleted (rebuilt 12-24, below). Finished scratch was deleted (`scratch/s1209/deleted.txt`), including the old optimization rounds'
 `opt-round3/`, `opt-round4/` and `opt-1104/` plans, and the timelines script's store `~/Documents/Tools/history.git` (`scripts/history_branch.py` re-creates it from GitHub). TC work now opens only from this repo (TC's own memory was merged).
+
+**12-24 housekeeping (owner-approved, no code change; report `docs/Finished/session-2026-12-24/README.md`):** the five
+largest skills are an index over `reference/<topic>.md` (read the topic file, not the whole skill); agents `ac-scout` and
+`ac-worker` (the worker not yet test-run: start with one small lane); workflows need no asking when the work is truly parallel or very large (global CLAUDE.md). **First, while the
+owner isn't gaming:** the AC suite is 1347 passed with 3 `test_corpus` tests waiting for 293 old PSDs (4.07 GB). Fetch them
+once, then run `tests/test_parser_corpus.py`:
+`GIT_NO_LAZY_FETCH=1 git -C ~/Desktop/TTSCardMaker -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --filter=blob:none --stdin origin < ~/Documents/Tools/wt/scratch/corpus_missing_blobs.txt`
+(keep that file until the tests pass).
 
 `git pull --ff-only` both checkouts first (TC with `GIT_NO_LAZY_FETCH=1`; a blob it lacks is fetched in one batch).
 Nothing is in flight or half-landed. `firstrepo.git` and the Discord archive are on the owner's external SSD: ask the
@@ -31,7 +38,7 @@ owner to plug it in when a task needs them.
 ## Starting prompt
 
 ```
-ultracode. Work from ~/Desktop/AutoCroissant. Start with the plan: git -C ~/Desktop/AutoCroissant pull --ff-only, then read docs/NEXT_SESSION_PLAN.md. Read the memories its "Where to start" lists, then follow its Order:
+Work from ~/Desktop/AutoCroissant. Start with the plan: git -C ~/Desktop/AutoCroissant pull --ff-only, then read docs/NEXT_SESSION_PLAN.md. Read the memories its "Where to start" lists, then follow its Order:
 1. Research rounds: about 8 per lane (actbake, cards), ship every 4 rounds from git (git cherry against main), seeded from the plan's research notes; never re-propose a title the last two reports list as accepted or rejected; filter NO BUILD / NO CHANGE records.
 2. Then finish everything the rounds found: build every waiting idea, and give each rejected idea whose reviewer confirmed a real gain one more try (two judges, rebuild with the objection fixed, a fresh skeptic). All of it lands before the wrap-up.
 3. The plan's other open tasks and the 11-22 follow-ups beside the rounds, at most 2 workflows at a time.
@@ -42,7 +49,9 @@ Research again at about 8 per lane: owner answer 19 (11-23).
 
 ## Order
 
-0. Nothing is deferred: every verified item of 11-22/23 landed.
+0. **Fetch the 293 corpus PSDs first** ("Where to start", 4.07 GB), when no game runs. Until then `test_corpus` is red for
+   Auxiliary, Creatures and Items: nothing that touches the parser or a card module ships; other work may, if those
+   three are the only reds. Nothing else is deferred: every verified item of 11-22/23 landed.
 1. **Research rounds**: about 8 per lane, a ship every 4 rounds, then stop (owner 11-21 and 11-23 answer 19; don't
    ask for a budget). Lanes `actbake` (Actions, bake, previews, PNG export, the mock-up) and `cards` (parser and card
    data, TTS, the website, the bot's queries, the tests). No ideas wait; seed from "Research" below. The fork lane
@@ -153,7 +162,8 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   -n 3 -q -p no:cacheprovider tests`, never with GIT_NO_LAZY_FETCH exported. `AC_SITE_SRC`: a sparse TC tree at or
   after TC main (`.github site TTS/Global.lua TTS/checks Global.xml decks.json`; without `TTS/checks` the run stops,
   conftest `SITE_NEEDS`). 1350 passed at the final heads (AC 541feb9c + TC daca7927, 11-23; 12-02 too). Since the
-  12-09 re-clone, the first run names the old blobs the clone lacks and prints one batched fetch: run it once. Flaky under heavy
+  12-09 re-clone, a failing test names only its first missing blob, so list a test's blobs up front (`git cat-file --batch-check`) and
+  fetch them in one batch; hold a multi-GB fetch while the owner games. Flaky under heavy
   load, re-run alone before calling a red real:
   `test_card_guards::test_the_checks_reports_come_once_that_job_ends` (reads checks.result as soon as the file exists)
   and `::test_the_bot_clone_and_records_run_here` (waits 15 s for a clone); the two timing tests of 11-21 hold since AC
@@ -179,7 +189,7 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   origin/main`, `sparse-checkout set --no-cone <paths>`, `checkout`; a full checkout is 16+ GB). Missing blobs come from
   GitHub in batches. The Desktop TC clone is read-only for agents (tests' `AUTOCROISSANT_LOCAL_DIR`, the guards'
   `--clone`, reading blobs): every git call with `GIT_NO_LAZY_FETCH=1`, never a fetch, commit, checkout or worktree
-  there; a blob it lacks is read from the work clone. Only a land step moves it: `fetch origin main` and `merge
+  there (except the tests' blob fetch, conftest `FETCH`); a blob it lacks is read from the work clone. Only a land step moves it: `fetch origin main` and `merge
   --ff-only` with lazy fetch off, when clean, the new blobs copied in from the work clone (`git hash-object -w`).
   `git write-tree` needs `--missing-ok`; refresh `origin/data` with `git fetch origin +data:refs/remotes/origin/data`;
   a fetch on top of local commits makes promisor duplicates (dedup at a quiet time, memory `ttscardmaker-clone`).
@@ -240,8 +250,10 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 - **Discord archive and timelines**: never copy message text into a repo; `firstrepo.git` is kept (never deleted).
 - **Dead code** is deleted (owner 10-23, 11-12), except the owner's KEEP picks (`owner-decisions-2026-11-12`).
 
-## State (2026-12-02, final; checkouts as of 12-09)
+## State (2026-12-02, final; checkouts as of 12-24)
 
+- 12-24: AutoCroissant main = this plan's commit; TTSCardMaker unchanged since 12-09 on every branch, its clone in 2 packs
+  (~12.6 GiB `.git`); jetson still 5553f8da (nothing bot-loaded changed).
 - 12-09: TTSCardMaker main e5259412 (Card sync's commits since 00bf65da); data 7920e45e, plates 4437e491, previews
   ce568f04, history b8e865a8. The Desktop TC checkout is a fresh blobless clone at e5259412 (12-09). AutoCroissant
   main = this plan's commit; jetson still 5553f8da (nothing bot-loaded changed).
