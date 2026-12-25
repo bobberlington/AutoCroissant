@@ -981,9 +981,12 @@ def rename_trailers(relocated: dict) -> list:
 
 
 def _rename_share(card: Card, share: Share) -> Share:
-    """A renamed card's share: the edits file's rename after its own rewrite (the rename unticked meanwhile: left out,
-    edit-changed), and the other files keyed by the card (side): Card Authors.txt, Card Creation Dates.json, Card
-    Ratings.json, TTS/decks.json. The TTS save follows at the Card sync's save step (tts_save, the Renamed trailers)."""
+    """A moved or renamed card's share: TTS/decks.json with its new paths (side), a stars move's too (its decks list it
+    by path); a rename's, the edits file's rename after its own rewrite (unticked meanwhile: left out, edit-changed) and
+    the other files keyed by the card: Card Authors.txt, Card Creation Dates.json, Card Ratings.json. The TTS save
+    follows at the Card sync's save step (tts_save, the Renamed trailers)."""
+    if card.relocated:
+        share.side = {RULES_PATH: lambda text: rename_paths(text, card.relocated)}
     if not card.rename or not (card.relocated and card.renames or "name" in card.dropped):
         return share
     own = share.rewrite
@@ -995,8 +998,7 @@ def _rename_share(card: Card, share: Share) -> Share:
         return rename_edits(out if out is not None else text, card) or out
     pairs = _renamed_names(card)
     share.rewrite = rewrite
-    share.side = {RULES_PATH: lambda text: rename_paths(text, card.relocated)}     # a rename keeping the name too
-    if pairs:
+    if pairs:                                   # none: a rename keeping the card's name
         share.side.update({AUTHORS_PATH: lambda text: rename_authors(text, pairs),
                            CREATED_PATH: lambda text: _rename_keys(text, pairs, _earlier),
                            RATINGS_PATH: lambda text: _rename_keys(text, pairs, lambda a, b: CardRatings.order(list(a) + list(b)))})

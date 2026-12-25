@@ -1008,11 +1008,13 @@ def test_a_drawn_duplicates_derived_name_goes_with_its_psds_part(github, clone, 
 def test_a_stars_edit_moves_a_card_starred_by_its_folder(github):
     """§11 case 8: The Freezer's stars 1 -> 3 move its PSD and PNG into "Field/3 Stars" (created, told): one commit adds
     them there and deletes them here; its printed star (a 'Patrick Star', no Stars group) is copied twice; the verdict
-    says where."""
+    says where, and the TTS decks listing its PNG by path follow (else the next save drops it from them)."""
     from psd_tools import PSDImage
     files = github.files_at(github.head)
     moved = {path: path.replace("1 Stars", "3 Stars") for path in (FREEZER, FREEZER[:-4] + ".png")}
-    files[cb.EDITS_PATH] = _edits({"The Freezer": {"stars": 3, "_by": "web", "_at": AT}})
+    decks = {"decks": {"d1": {"rule": {"include": [FREEZER[:-4] + ".png", "Items/Zap.png"]}}}}
+    files.update({cb.EDITS_PATH: _edits({"The Freezer": {"stars": 3, "_by": "web", "_at": AT}}),
+                  cb.RULES_PATH: json.dumps(decks, indent=2).encode()})
     github.commit(files, "web", "Website edit: The Freezer")
     text, commits = cb.run()
     assert len(commits) == 1, text
@@ -1026,6 +1028,7 @@ def test_a_stars_edit_moves_a_card_starred_by_its_folder(github):
         "Patrick Star", "Patrick Star copy", "Patrick Star copy 2"]
     verdict = _verdict("The Freezer")
     assert verdict["moved"] == "Field/3 Stars" and verdict["psd"] == _sha(after[moved[FREEZER]])[:8]
+    assert json.loads(after[cb.RULES_PATH])["decks"]["d1"]["rule"]["include"] == [moved[FREEZER[:-4] + ".png"], "Items/Zap.png"]
 
 
 def test_real_workers_share_the_work_dir_and_keep_one_name_one_card(github, clone, monkeypatch):
