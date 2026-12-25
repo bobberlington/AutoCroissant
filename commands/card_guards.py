@@ -1588,14 +1588,16 @@ def _rewrapped_pngs(out: str, result: Result, pushed, fixed, shown: dict, faces=
     numbered = {path: image for path, image in shown.items() if path != result.job.png}
     found = png_export.export(pushed, png_export.open_psd(fixed.data, result.job.psd), shown[result.job.png], numbered,
                               fonts=faces)
-    if found.outcome == "current":
-        return True
-    if found.outcome != "re-exported" or any(data == b"" for data, _ in found.numbered.values()):
-        return left(found.why or next((why for data, why in found.numbered.values() if data == b""), ""))
+    refused = [why for data, why in found.numbered.values() if data == b""]
+    if found.outcome == "refused" or refused:
+        return left(found.why or refused[0])
     what = (["the Single-line Composer's rewrap"] if fixed.rewrapped else []) + [standards.PIXEL_LINES[k] for k in kinds]
-    line = (f"re-exported for {' and '.join(what)} ({found.changed_px:,} px changed"
-            + (", drawn as picture 1" if found.numbers.get("picture") else "") + ")")
-    for path, data in [(result.job.png, found.data)] + [(p, d) for p, (d, _) in sorted(found.numbered.items()) if d]:
+    line = f"re-exported for {' and '.join(what)}"
+    writes = [(path, data) for path, (data, _) in sorted(found.numbered.items()) if data]
+    if found.outcome == "re-exported":          # else a numbered picture alone moved
+        writes.insert(0, (result.job.png, found.data))
+        line += f" ({found.changed_px:,} px changed{', drawn as picture 1' if found.numbers.get('picture') else ''})"
+    for path, data in writes:
         write = next((w for w in result.writes if w["path"] == path and w["kind"] == "png"), None)
         result.writes = [w for w in result.writes if not (w["path"] == path and w["kind"] == "recompress")]
         result.pending = [p for p in result.pending if p["path"] != path]

@@ -2082,6 +2082,45 @@ def test_a_rewrap_redraw_follows_into_the_png_unsaid(tmp_path, monkeypatch):
                                                         "rewraps, not redrawn: A 2.png does not show the PSD"]
 
 
+def _pictures(path, badge=(0, 0, 200), two=(0, 200, 0)) -> dict:
+    """A two-picture PSD saved at path (a badge both show, a name each); {n: its PNG}."""
+    from psd_tools import PSDImage
+    from psd_tools.api.layers import PixelLayer
+    psd, names = PSDImage.new("RGB", (60, 90)), {1: (255, 255, 0), 2: two}
+    for name, box, colour in (("Base", (0, 0, 60, 90), (200, 30, 30)), ("Badge", (10, 60, 30, 80), badge),
+                              *((f"Name #{n}", (10, 5, 50, 15), colour) for n, colour in names.items())):
+        layer = PixelLayer.frompil(Image.new("RGB", (box[2] - box[0], box[3] - box[1]), colour), psd, name, top=box[1], left=box[0])
+        psd.append(layer)
+        layer.visible = name != "Name #2"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    psd.save(str(path))
+    out = {n: card(box=(10, 60, 29, 79), colour=badge) for n in names}
+    for n, colour in names.items():
+        ImageDraw.Draw(out[n]).rectangle((10, 5, 49, 14), fill=colour)
+    return out
+
+
+def test_a_silent_fix_follows_into_every_picture_it_moves(cards, tmp_path, monkeypatch):
+    """A silent pixel fix that moves picture 2's own layer alone goes into its PNG."""
+    root = cards[0]
+    rel, png, two = (f"{FOLDER}/{name}" for name in ("Pics.psd", "Pics.png", "Pics2.png"))
+    for path, image in zip((png, two), _pictures(root / rel, badge=(0, 200, 200)).values()):
+        _png(root, path, image)
+    start = _commit(root, "Pics", author="Alice")
+    _pictures(root / rel)
+    head = _commit(root, "Pics again", author="Alice")
+    _pictures(tmp_path / "fixed.psd", two=(0, 255, 0))
+    fixed = cg.standards.Fixed(data=(tmp_path / "fixed.psd").read_bytes(), plain=(root / rel).read_bytes() + b"\0",
+                               redrawn={"status words": ["Name #2"]})
+    monkeypatch.setattr(cg.standards, "pixel_kinds", lambda psd, kinds=(), *a, **k: () if kinds else ("status words",))
+    monkeypatch.setattr(cg.standards, "fix", lambda *a, **k: fixed)
+    (entry,) = cg.check(str(root), head, start, mode="on", out=str(tmp_path / "out"), workers=1)["cards"]
+    assert next(w["sha"] for w in entry["writes"] if w["path"] == rel) == blob_sha(fixed.data) and entry["told"] == []
+    after = {path: Image.open(tmp_path / "out" / "files" / path).convert("RGB") for path in (png, two)}
+    assert [(im.getpixel((20, 70)), im.getpixel((20, 10))) for im in after.values()] == [
+        ((0, 0, 200), (255, 255, 0)), ((0, 0, 200), (0, 255, 0))]
+
+
 def test_a_redrawn_psd_lands_plain_without_its_png(tmp_path, monkeypatch):
     """The redraw's PSD and PNG land together: when the PNG cannot (the author's own export since), the PSD lands
     switched, not redrawn, never beside an old-wrap PNG."""
