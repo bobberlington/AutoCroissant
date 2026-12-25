@@ -212,10 +212,10 @@ class Job:
     png_old: str = ""                           # the PNG blob an export rests on
     png_new: str = ""                           # the pushed PNG (R10)
     numbered: dict = field(default_factory=dict)   # numbered PNG path -> blob at after
-    copy_from: str = ""                         # rename: the old PNG's blob, copied to png
+    copies: dict = field(default_factory=dict)  # rename: new PNG path (png, its NameN.png) -> the old one's blob
     psd_anchor: str = ""                        # stale: the PSD as of its PNG's last change, when a burst's earlier push
     anchor_commit: str = ""                     # changed the PSD without the PNG (G5's second try); that commit
-    left: str = ""                              # rename: the old PNG, still at its old path
+    left: list = field(default_factory=list)    # rename: the old PNGs still at their old paths
     pushed: dict = field(default_factory=dict)  # numbered or drawn dup PNG -> blob the push brought (recompressed only)
     convert: bool = False                       # rename: its links repaired too (its folder depth changed, G4)
     dups: dict = field(default_factory=dict)    # picture-only duplicate path -> blob at after (card_edits.dup_pictures)
@@ -592,11 +592,16 @@ def plan_jobs(source: Source, before: str, after: str, author: str, cards: Optio
         if change.path in renamed_new:
             old_path = renamed_new[change.path]
             moved = old_path.count("/") != change.path.count("/")   # its relPaths name other files now (G4)
-            old_png = old_snapshot.png_for(old_path)[0] if not png else ""
+            old_png, old_numbered = old_snapshot.png_for(old_path) if not png else ("", [])
             if old_png:
-                job.case, job.png = "rename", splitext(change.path)[0] + splitext(old_png)[1]
-                job.copy_from, job.psd_old = old_tree[old_png][1], change.new
-                job.left = old_png if old_png in tree else ""
+                stem = splitext(change.path)[0]
+                job.case, job.png, job.psd_old = "rename", stem + splitext(old_png)[1], change.new
+                job.copies = {job.png: old_tree[old_png][1]}
+                for path in old_numbered:       # NameN.png: where no file is, nor a NameN.psd (its card's)
+                    new = stem + path[len(old_path) - 4:]
+                    if not {new.lower(), splitext(new)[0].lower() + ".psd"} & snapshot.lower:
+                        job.copies[new] = old_tree[path][1]
+                job.left = [path for path in (old_png, *old_numbered) if path in tree]
                 job.convert = moved
                 jobs.append(job)
             elif moved:
@@ -1166,16 +1171,17 @@ def _run(source: Source, job: Job, context, parser, out: str, result: Result, ea
         result.notes.append((f"{basename(job.png)} was deleted; the PSD stays", False))
         return
     if job.case == "rename":
-        data = source.blob(job.copy_from)
-        smaller = png_export.recompress(data, png_export.RECOMPRESS_MIN, png_export.RECOMPRESS_BYTES)
-        line = "the PNG copied to the PSD's new name" + (
-            f"; recompressed losslessly ({_size(len(data))} -> {_size(len(smaller))})" if smaller else "")
-        data = smaller or data
-        file = _save(out, job.png, data)
         result.export = {"outcome": "re-exported", "why": "", "copied": True}
-        result.writes.append({"path": job.png, "file": file, "sha": blob_sha(data), "kind": "png", "line": line})
+        for path, sha in job.copies.items():
+            data = source.blob(sha)
+            smaller = png_export.recompress(data, png_export.RECOMPRESS_MIN, png_export.RECOMPRESS_BYTES)
+            line = "the PNG copied to the PSD's new name" + (
+                f"; recompressed losslessly ({_size(len(data))} -> {_size(len(smaller))})" if smaller else "")
+            data = smaller or data
+            result.writes.append({"path": path, "file": _save(out, path, data), "sha": blob_sha(data), "kind": "png", "line": line})
         if job.left:
-            result.notes.append((f"{basename(job.left)} is left at the PSD's old name", False))
+            result.notes.append((f"{', '.join(map(basename, job.left))} {'is' if len(job.left) == 1 else 'are'} "
+                                 f"left at the PSD's old name", False))
         if job.convert:
             moved = png_export.open_psd(source.blob(job.psd_new))
             moved.repo_path = job.psd           # its links judged from its new folder
@@ -2161,7 +2167,7 @@ def unsafe_renames(tree: dict, pushed: list, writes=()) -> dict:
 # ========================
 def _expect(job: Job) -> dict:
     """The blobs a card's writes rest on at the head (G9): the PNG as checked ("" for one the bot makes)."""
-    expect = {job.psd: job.psd_new}
+    expect = {job.psd: job.psd_new, **dict.fromkeys(job.copies, "")}
     if job.png:
         expect[job.png] = job.png_old if job.case in ("stale", "beside") else job.png_new
     for path, sha in (*job.numbered.items(), *job.pushed.items()):

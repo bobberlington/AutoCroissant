@@ -237,7 +237,7 @@ God_Tamer.psd, Bubble.psd and 12_Reactions2.psd without their PNGs (`stale_real.
 | PSD added, no PNG in the tree | new-card export (5.5) | check, with the new-card rules (R4) |
 | PSD added with its PNG (the usual new card), or with its PNG deleted | none | check, with the new-card rules (R4); R10 |
 | PSD added, a PNG of that stem already in the tree and not in the push | stale candidate against that PNG | check |
-| PSD renamed (one blob deleted and added under another path, same sha), no PNG at the new path | copy the old PNG's bytes to the new path (no new blob); report the old PNG as left behind (comment only) | none (same blob) |
+| PSD renamed (one blob deleted and added under another path, same sha), no PNG at the new path | copy the old PNG's bytes to the new path (no new blob), its numbered PNGs' too where nothing has their new path (2026-12-25); report the old PNGs as left behind (comment only) | none (same blob) |
 | PSD renamed with changes (different sha) | a delete plus an add: new-card export; the old PNG is reported as left behind | check |
 | PSD deleted, PNG left | report "PNG without PSD" (never deleted; comment only, review 3) | none |
 | PNG modified or added, PSD untouched | none | R10 only: the pushed PNG against the PSD's composite ("push the PSD too?"; comment only); with no stored image, a PNG gone back to an earlier picture is put back (11-10, silent) |

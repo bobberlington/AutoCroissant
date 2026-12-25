@@ -136,8 +136,8 @@ def test_jobs_cover_every_case(cards):
     assert snack.numbered == {f"{FOLDER}/Snack2.png": tree[f"{FOLDER}/Snack2.png"][1]} and snack.login == "Alice"
     assert snack.commit == alice and snack.psd_old and snack.psd_new and snack.png_old == tree[f"{FOLDER}/Snack.png"][1]
     rename = next(j for j in jobs if j.case == "rename")
-    assert rename.copy_from == source.tree(base)["Creatures/Other/3 Stars/Old_Name.png"][1]
-    assert rename.left == "Creatures/Other/3 Stars/Old_Name.png"
+    assert rename.copies == {rename.png: source.tree(base)["Creatures/Other/3 Stars/Old_Name.png"][1]}
+    assert rename.left == ["Creatures/Other/3 Stars/Old_Name.png"]
     only = cg.plan_jobs(source, base, bot, "actor", {"snack"})[0]
     assert [j.case for j in only] == ["stale"]
 
@@ -1111,6 +1111,28 @@ def test_land_local_commits_in_the_clone(cards, tmp_path):
     assert changed == {f"{FOLDER}/Snack.png", f"{FOLDER}/New_Card.png", "Creatures/Other/3 Stars/New_Name.png"}
     again = cg.check(str(root), report["sha"], bot, mode="on", out=str(tmp_path / "again"), workers=1)
     assert again["cards"] == []                                                             # the bot's commit is never guarded
+
+
+def test_a_psd_renamed_alone_gets_its_numbered_pngs_too(cards, tmp_path):
+    """A multi-picture PSD renamed without its PNGs: NameN.png copied to the new name with the main one, never over a
+    file there or to another PSD's name."""
+    root, folder = cards[0], "Creatures/Other/3 Stars"
+    old = {name: root / folder / name for name in ("Pics.png", "Pics2.png", "Pics3.png", "Pics4.png")}
+    _pictures(root / folder / "Pics.psd")
+    for n, path in enumerate(old.values()):
+        card(colour=(0, 0, n)).save(path)
+    for name in ("Moved3.PNG", "Moved4.psd"):
+        (root / folder / name).write_bytes(b"theirs")
+    start = _commit(root, "Pics", author="Alice")
+    (root / folder / "Pics.psd").rename(root / folder / "Moved.psd")
+    head = _commit(root, "Pics renamed", author="Alice")
+    (entry,) = cg.check(str(root), head, start, mode="on", out=str(tmp_path / "out"), workers=1)["cards"]
+    assert entry["case"] == "rename" and entry["told"] == [] and not entry["error"]
+    assert entry["notes"] == ["Pics.png, Pics2.png, Pics3.png, Pics4.png are left at the PSD's old name"]
+    report = cg.land(str(tmp_path / "out" / "plan.json"), local=str(root))
+    landed = {Path(path).name: _git(root, "rev-parse", f"{report['sha']}:{path}") for _, path in report["included"]
+              if not path.endswith(".psd")}                              # the PSD: its merged image stripped
+    assert landed == {f"Moved{n}.png": blob_sha(old[f"Pics{n}.png"].read_bytes()) for n in ("", "2")}
 
 
 def test_a_card_file_name_a_file_cant_hold_is_renamed_silently(cards, tmp_path):
