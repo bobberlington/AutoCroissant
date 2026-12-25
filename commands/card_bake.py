@@ -1365,6 +1365,28 @@ def _part_verdict(card: Card) -> None:
         card.verdict["skipped"] = skipped
 
 
+def _keep_fits(card: Card) -> None:
+    """The scales the card's texts print at into its verdict: where the next Ability or title edit starts from."""
+    if card.verdict is None:
+        return
+    for key, fit, was in ((FIT, getattr(card.baked, "fit", None), card.ability_fit),
+                          (TITLE_FIT, getattr(card.baked, "title_fit", None), card.title_fit)):
+        fit = was if fit is None else fit
+        if fit < 1:
+            card.verdict[key] = round(fit, 6)
+    boxes = card.title_was if getattr(card.baked, "title_fit", None) is None else card.baked.title_was
+    if TITLE_FIT in card.verdict and boxes:
+        card.verdict[TITLE_WAS] = boxes
+    parts = {**card.title_fits, **(getattr(card.baked, "title_fits", None) or {})}
+    parts = {key: [round(fit, 6), was] for key, (fit, was) in parts.items() if fit < 1 and was}
+    if parts:
+        card.verdict[TITLE_FITS] = parts
+    parts = {**card.ability_fits, **(getattr(card.baked, "ability_fits", None) or {})}
+    parts = {key: [round(fit, 6), *more] for key, (fit, *more) in parts.items() if fit < 1}
+    if parts:
+        card.verdict[ABILITY_FITS] = parts
+
+
 ORDINAL = ("1st", "2nd", "3rd")
 
 
@@ -1532,6 +1554,7 @@ def bake_card(snapshot: Snapshot, card: Card, parser, fonts_dir: str, chart: Cal
                 if card.rename:                 # its files still take the name
                     _rename_printed(snapshot, card, folder, claimed)
                 _part_verdict(card)
+                _keep_fits(card)
                 return
         if not card.png:
             raise Refused("unsupported-card", NO_PNG)
@@ -1703,22 +1726,7 @@ def bake_card(snapshot: Snapshot, card: Card, parser, fonts_dir: str, chart: Cal
                             "reason": "; ".join(dict.fromkeys(f"{r.code}: {r.why}" for r in card.partial))
                                       + _fx_notes(card), "at": _now()}
         _part_verdict(card)                     # per layer: the boxes leave the entry, skipped ones told
-        for key, fit, was in ((FIT, getattr(card.baked, "fit", None), card.ability_fit),
-                              (TITLE_FIT, getattr(card.baked, "title_fit", None), card.title_fit)):
-            fit = was if fit is None else fit
-            if card.verdict is not None and fit < 1:    # where the next Ability or title edit starts from
-                card.verdict[key] = round(fit, 6)
-        boxes = card.title_was if getattr(card.baked, "title_fit", None) is None else card.baked.title_was
-        if card.verdict is not None and TITLE_FIT in card.verdict and boxes:
-            card.verdict[TITLE_WAS] = boxes
-        parts = {**card.title_fits, **(getattr(card.baked, "title_fits", None) or {})}
-        parts = {key: [round(fit, 6), was] for key, (fit, was) in parts.items() if fit < 1 and was}
-        if card.verdict is not None and parts:
-            card.verdict[TITLE_FITS] = parts
-        parts = {**card.ability_fits, **(getattr(card.baked, "ability_fits", None) or {})}
-        parts = {key: [round(fit, 6), *more] for key, (fit, *more) in parts.items() if fit < 1}
-        if card.verdict is not None and parts:
-            card.verdict[ABILITY_FITS] = parts
+        _keep_fits(card)
     except Refused as refused:
         card.refusal = refused.refusal
         if refused.code == "font":              # retried once MDW/Fonts changes (pending)

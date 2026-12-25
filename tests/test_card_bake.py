@@ -852,7 +852,7 @@ def test_a_tagged_psd_bakes_each_picture_it_shows_in(github, clone, tmp_path):
     assert {k: layer.visible for k, layer in new.items()} == {k: layer.visible for k, layer in saved.items()}
 
 
-def test_a_printed_box_beside_numbered_pngs_leaves_the_others_told(github, clone, tmp_path):
+def test_a_printed_box_beside_numbered_pngs_leaves_the_others_told(github, clone, tmp_path, monkeypatch):
     """A Snack's title box done in Photoshop meanwhile, its Ability box changed there: both leave the entries with their
     derived name and ability, the Ability's text kept for Redo. All of `parts` was dropped untold and the next run baked
     the derived ability over Photoshop's."""
@@ -866,12 +866,14 @@ def test_a_printed_box_beside_numbered_pngs_leaves_the_others_told(github, clone
             "1023": box("name", pe.part_text(None, ids[1023])), "320": box("ability", "Gains nothing.")}},
         "A Snack2": {"series": "S", "name": "Breakfast", "_by": "web", "_at": AT}})
     github.commit(files, "web", "Website edit: A Snack")
+    monkeypatch.setattr(cb, "ability_fit", lambda verdict, sha, key=cb.FIT, least=0: 0.88 if key == cb.FIT else 1.0)
     text, commits = cb.run()
     assert len(commits) == 1, text
     cards = _edits_at(github)["cards"]
     assert [set(cards[name]) for name in ("A Snack", "A Snack2")] == [{"series", "_by", "_at"}] * 2 and cb.pending() == []
     verdict = _verdict("A Snack")
     assert verdict["parts"] == {"1023": "redundant", "320": "skipped"} and "1 layer skipped" in verdict["reason"]
+    assert verdict[cb.FIT] == 0.88                                    # an earlier bake's scale stays remembered
     assert verdict["skipped"]["320"]["text"] == "Gains nothing." and verdict["skipped"]["320"]["why"] == pe.CHANGED
 
 

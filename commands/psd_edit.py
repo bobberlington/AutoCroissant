@@ -6683,8 +6683,8 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
             set_sizes(layer, shrunk, 1.0)
             again, fitted, rose = draw(), fit, risen
             up = back + (0 if off_before else lift(psd, layer, room))
-        elif base < 1:                          # tabs: as that bake left it
-            rose, up = risen, lifted
+        elif base < 1:                          # tabs: at the size that bake left it
+            rose, up = risen, lifted + up
         report = again or report
     elif up:
         nudge(layer, 0, -up)
