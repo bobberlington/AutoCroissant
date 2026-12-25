@@ -1,0 +1,50 @@
+# Session 2026-12-25: 30 review findings
+
+A read-only review from the mac-admin session (`/Volumes/Work/mac-admin/reviews-2026-12-24/AutoCroissant.md`, 30 items; the
+owner asked for them to be fixed, and for the timeline tools to be archived and everything pushed). Each item was
+reproduced or traced before its fix. None was wrong.
+
+| Items | What changed |
+|---|---|
+| 1, 11, 12 | Bake: a stacked Ability box grows back when its text gets shorter (verdict field `ability_fits`), an Ability's copies shrink with it, a long box title keeps its last lines |
+| 2 | Bake: another stars edit on a card with a texture copied per star starts from the maker's stars |
+| 3 | Bake: a stars move takes the card's paths in `TTS/decks.json` along |
+| 13, 14, 15 | Bake: an old effect layer problem refuses only an Ability edit; a deleted title box changes the joined watermark; a printed box beside numbered pictures settles the other boxes |
+| 16, 17, 18, 20 | Guards: two quick pushes tell each issue once (`_still_open`); silent fixes reach pushed `NameN.png`s and picture 2 alone; a PSD renamed alone gets its numbered PNGs |
+| 19 | Card checks: a second picture's own edit never flags the first card |
+| 4, 5, 21 | Card search, bot and website: a timing's words find its tag (`TIMINGS`), `auto equip` finds auto-equip, OS/OD/BOT/SP... alone is a word in an ability (`SHORT`) but any part of a name |
+| 6, 24 | `/update_stats cards:` takes names as `/query` does and starts nothing for an unknown one; a Card checks commit reloads nothing |
+| 7, 8, 9, 26, 30 | Music: /pause resumes, /stop ends a loop, folders and replays start on an idle bot, `/play` takes `/list`'s names |
+| 10 | `/update`: a failed pull leaves the bot answering |
+| 22 | `/query as_of`: that day's picture under the file's old name |
+| 23 | Reminders and late replies reach archived threads |
+| 25 | Forum votes: a toned thumb counts with the plain one |
+| 29 | The timeline tools and their 15 test files are on `archive/card-timelines` (owner 12-25) |
+
+Found on the way and fixed:
+
+- **The live bot's card list had not refreshed since 11-26.** A PNG in no folder (`pacman.png`) made `_add_file_to_registry`
+  raise, so newer and moved cards did not resolve.
+- Several songs queued at once: each start took a song and only one played.
+
+## Waiting for the owner
+
+- **28** (a linked picture that a card's PNG can't follow is told to nobody, and is tried again on every run): real, no card
+  is in that state. Smallest design: one key per PSD in `db/links.json`, `refused: {linked path: [linked blob, why]}`;
+  `due_links` skips it at the same blobs, `link_notes` words it.
+- **27** (stars or types beside another field draw the card three times): built, 0.4 to 1 s less per mixed edit, same PSDs
+  and PNGs on 5 edits. Held back: a stars or types edit spilling only into another edited box would bake instead of
+  refusing. Patch: `~/Documents/Tools/wt/scratch/s1225/bake/item27/`.
+
+## Seen, not changed
+
+- `/play` takes any path on the host, not only `music/`.
+- A main PNG needs only the 25% floor before a silent fix is drawn into it.
+- A baked verdict goes with the card's last edit field, and its remembered scales with it.
+- `mockup.js` never grows a stacked box back, so its preview of one is smaller than the bake.
+
+## Lessons
+
+- `prev_music` held cleared songs on purpose since 2024 (/replay_all brings them back): the review's fix would have dropped that.
+- Measure a search change on the live cards: whole-word SP would have hidden 28 cards by name, whole-word DMG 32 with CDMG.
+- The jetson's git is 2.25.1: `ls-tree --format` needs 2.36.
