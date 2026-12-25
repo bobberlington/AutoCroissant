@@ -27,6 +27,13 @@ Found on the way and fixed:
   raise, so newer and moved cards did not resolve.
 - Several songs queued at once: each start took a song and only one played.
 
+## Shipped
+
+AC 4660bb34, TC 792aaf85, jetson 4660bb34 (02:17: 42 commands, 780 cards; the card list went from 2,009 saved entries to
+2,035). Suite: 1168 passed (1352 less the timeline tests), in 8 file groups at `-n 2`. Reviews before the push: two on API
+credits (one blocker, in the guards, fixed), then the credits ran out and an Opus agent read the bake (its blocker was
+disproved on the live data: `db/verdicts.json` holds 10 cards' sizes; two small fixes made).
+
 ## Waiting for the owner
 
 - **28** (a linked picture that a card's PNG can't follow is told to nobody, and is tried again on every run): real, no card
