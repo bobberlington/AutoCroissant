@@ -3550,6 +3550,22 @@ def test_parts_title_enter_and_legacy_edits(clone, parser, chart, tmp_path):
 
 
 
+def test_a_deleted_title_box_leaves_the_watermark_too(clone, parser):
+    """A watermark in the art prints a split title joined (made here on Azamoth): deleting one box alone left the old
+    title on it, untold; it takes what is left, as after any title edit."""
+    fonts, name = str(clone / pe.FONTS_DIR), "Azamoth the Forgotten King"
+    psd = PSDImage.open(_card(clone, AZAMOTH_KING)[0])
+    first, second = pe.card_parts(psd, AZAMOTH_KING, name, parser)["title"]
+    mark = pe.lyid_index(psd)[second["id"]].copy_to(next(layer for layer in psd if layer.name == "images"))
+    mark.name = "Name"
+    pe.set_text_layer(psd, "name", f"{first['text']} {second['text']}", fonts, None, name, parser, layer=mark, copy=True)
+    pe.nudge(mark, 0, 900)                       # below the title
+    record = pe.card_parts(psd, AZAMOTH_KING, name, parser)
+    assert [(f["id"], f["how"]) for f in record["follow"]] == [(mark.layer_id, "watermark")]
+    done = pe.set_parts(psd, {str(second["id"]): {"field": "name", "delete": True}}, record, fonts, None, name, parser, psd)
+    assert mark.text == first["text"] and "name: the watermark 'images/Name' follows the title" in done[0].notes
+
+
 def test_a_rewritten_paragraph_keeps_its_own_colour(clone):
     """Owner 2026-11-03, Pot Full of Spiders!: its first two paragraphs rewritten at once, the second's new words take
     its own bright red, never the first's dark red (a letter diff paired them with the first's leftovers); the badges

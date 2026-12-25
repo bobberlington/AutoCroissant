@@ -13329,7 +13329,7 @@ def set_parts(psd: PSDImage, jobs: dict, record: dict, fonts_dir: str, chart: Op
         if which == "name" and todo and len(joined["title"]) > 1:
             split_title_check(psd, joined["title"], jobs, index, was_index,
                               {layer.layer_id: edit.notes for layer, edit, copy in edits if not copy})
-        if which == "name" and todo:            # a watermark of the joined title follows it
+        if which == "name":                     # a watermark of the joined title follows it, a deletion too
             old_title = " ".join(title_text(p["text"]) for p in joined["title"])
             new_title = " ".join(title_text(jobs[str(p["id"])]["text"]) if str(p["id"]) in jobs else title_text(p["text"])
                                  for p in joined["title"] if not jobs.get(str(p["id"]), {}).get("delete"))
