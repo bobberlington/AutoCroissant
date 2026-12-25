@@ -50,7 +50,7 @@ RECHECK = timedelta(hours=1)                # open posts checked for deletion (a
 PING_WORDS = "please vote on this change"
 NOTE_WORDS = "Voting is closed."
 SCHEMA = "autocroissant.forum-votes"
-SKIN_TONES = dict.fromkeys([0xFE0F, *range(0x1F3FB, 0x1F400)])   # 👎🏽 counts as 👎 for the results rule
+SKIN_TONES = dict.fromkeys([0xFE0F, *range(0x1F3FB, 0x1F400)])   # 👎🏽 counts as 👎
 MENTION = re_compile(r"<?[#@&!]*(\d{15,22})>?")                 # an ID, <#channel> or <@&role>
 NO_MENTIONS = AllowedMentions.none()
 DEFAULTS = {"enabled": FORUM_VOTES_ON, "forum": FORUM_ID, "role": FORUM_ROLE_ID, "results": FORUM_RESULTS_ID}
@@ -177,10 +177,16 @@ def _is_down(emoji: str) -> bool:
 
 
 def tally(reactions) -> tuple:
-    """(the top reactions as text, their votes): a reaction's count minus the bot's own; :abstain: never counts."""
-    votes = [(str(r.emoji), r.count - (1 if r.me else 0)) for r in reactions if _custom_name(r.emoji) != ABSTAIN]
-    best = max((n for _, n in votes), default=0)
-    return ([emoji for emoji, n in votes if n == best] if best > 0 else []), best
+    """(the top reactions as text, their votes): a reaction's count minus the bot's own, its skin tones together (named
+    as first used); :abstain: never counts."""
+    votes, names = {}, {}
+    for r in reactions:
+        if _custom_name(r.emoji) != ABSTAIN:
+            plain = str(r.emoji).translate(SKIN_TONES)
+            names.setdefault(plain, str(r.emoji))
+            votes[plain] = votes.get(plain, 0) + r.count - (1 if r.me else 0)
+    best = max(votes.values(), default=0)
+    return ([names[plain] for plain, n in votes.items() if n == best] if best > 0 else []), best
 
 
 def outcome(top: list, votes: int) -> dict:

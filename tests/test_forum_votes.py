@@ -266,6 +266,7 @@ def test_new_post_opened_other_forum_and_off_ignored(clock):
     ([("👍", 3, True), (Emoji(5, "yes"), 2, False), ("👎", 1, True)],
      "Most votes: 👍 and <:yes:5>, tied (2 each).", True),
     ([("👍", 2, True), ("👎🏽", 4, False)], "Most votes: 👎🏽 (4).", False),
+    ([("👍", 4, True), ("👎", 3, True), ("👎🏽", 2, False)], "Most votes: 👎 (4).", False),
     ([("👍", 1, True), (Emoji(5, "yes"), 3, False)], "Most votes: <:yes:5> (3).", True),
 ])
 def test_tally_any_emoji_minus_the_bots_abstain_ignored(votes, text, announce):
