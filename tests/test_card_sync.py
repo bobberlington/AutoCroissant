@@ -491,8 +491,15 @@ def test_update_pulls_then_restarts(monkeypatch):
     monkeypatch.setattr(ub, "git_pull", pull)
     monkeypatch.setattr(ub, "restart_bot", lambda: done.append("restart"))
     sent, interaction = _send_log()
-    asyncio.run(ub.update_bot(interaction))
-    assert done == ["pull", "restart"] and not any("push" in s.lower() for s in sent)
+    asyncio.run(ub.update_bot(interaction, False, lambda: done.append("stop loops")))
+    assert done == ["pull", "stop loops", "restart"] and not any("push" in s.lower() for s in sent)
+
+    async def fail(interaction):
+        raise OSError("no network")
+    monkeypatch.setattr(ub, "git_reset_hard", fail)
+    with pytest.raises(OSError):
+        asyncio.run(ub.update_bot(interaction, True, lambda: done.append("stop loops")))
+    assert len(done) == 3 and sent[-1] == "Bot was NOT restarted due to errors."   # the loops still run
 
 
 def test_pull_conflict_takes_theirs(monkeypatch):

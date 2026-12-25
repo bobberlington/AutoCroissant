@@ -5,7 +5,7 @@ from discord import ButtonStyle, Client, File, Intents, Interaction, Interaction
 from discord.ui import Button, View
 from global_config import SITE_URL
 from discord.app_commands import Choice, CommandTree
-from discord.errors import HTTPException
+from discord.errors import Forbidden, HTTPException, NotFound
 from discord.ext import tasks
 from traceback import format_exc
 from typing import Optional
@@ -127,7 +127,7 @@ async def on_ready():
             create_task(sync_guild_commands(guild))
 
     if _started:
-        revived = [loop for loop in _loops() if loop.failed() and _start(loop)]   # stopped ones stay stopped (/update)
+        revived = [loop for loop in _loops() if loop.failed() and _start(loop)]   # stopped ones stay stopped (a restart)
         print(f"Reconnected: inits skipped, revived {', '.join(loop.coro.__name__ for loop in revived) or 'no loops'}")
         return
 
@@ -243,9 +243,8 @@ async def slash_update(interaction: Interaction, force_reset: Optional[bool] = F
     if lacks_admin(interaction):
         await interaction.response.send_message("You do not have permission.")
         return
-    _stop_loops()
     await interaction.response.send_message("Doing a complete update of the bot!")
-    await update_bot(interaction, force_reset)
+    await update_bot(interaction, force_reset, _stop_loops)
 
 
 ####################
@@ -702,8 +701,11 @@ async def _fallback_send(interaction, kwargs: dict) -> bool:
             f.reset()                                   # the failed send read it to the end
     channel = client.get_channel(interaction.channel_id)
     if channel is None:
-        print(f"Dropped a message: channel {interaction.channel_id} not found")
-        return False
+        try:
+            channel = await client.fetch_channel(interaction.channel_id)   # an archived thread leaves the cache
+        except (NotFound, Forbidden):
+            print(f"Dropped a message: channel {interaction.channel_id} not found")
+            return False
     await channel.send(**kwargs)
     return True
 
