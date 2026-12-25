@@ -28,7 +28,7 @@ is **recorded, not fixed**. Fixing it is a real change: route it through
 |---|---|---|---|
 | Help dictionaries | `commands/help.py` (five category dicts) | Discord users running `/help` | Code-fenced message, split at 1950 chars |
 | Describe strings | `main.py` `@app_commands.describe(...)` on each command | Discord users typing a command | Grey hint text under each parameter in the Discord UI |
-| Skill library | `.claude/skills/*/SKILL.md` | Engineers and models working on the repo | Loaded on demand by trigger match |
+| Skill library | `.claude/skills/*/SKILL.md` and `reference/*.md` | Engineers and models working on the repo | Loaded on demand by trigger match |
 
 Nothing else counts. Comments in module code are helpful but nobody is promised
 they exist; these three surfaces are the ones with a maintenance contract.
@@ -360,7 +360,7 @@ Length: 250-450 characters (every agent's listing pays for it): a one-sentence p
 
 ### 7.2 Provenance and maintenance sections
 
-Every skill ends with one. Every volatile fact — line numbers, counts,
+Every skill ends with one (`reference/provenance.md` in a split skill). Every volatile fact — line numbers, counts,
 defaults, dates — gets a one-line re-verification command with the expected
 value in a comment. When you touch a skill for ANY reason: re-run its
 provenance lines, fix what drifted, and refresh its "as of" date-stamps in the
@@ -404,6 +404,10 @@ to the map above (this file), write the frontmatter to the 7.1 contract,
 include "When NOT to use" naming the nearest siblings, and end with
 provenance. Prefer 17 sharp skills over 30 overlapping ones; overlap is how
 two skills drift into contradicting each other.
+
+A SKILL.md is loaded whole, so keep it under about 60 KB. A bigger one becomes an index (scope, a file table with sizes,
+"When NOT to use") over `reference/<topic>.md`; the five largest were split on 2026-12-24. Section numbers stay as they
+were, so "§1.2" is still found through the index. New detail goes in the topic file, and briefs name the topic file.
 
 ### 7.5 Skills never route around change-control
 

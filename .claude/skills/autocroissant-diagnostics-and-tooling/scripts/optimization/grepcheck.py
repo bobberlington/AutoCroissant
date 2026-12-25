@@ -2,7 +2,7 @@
 import re, subprocess, os, glob
 os.chdir("/Users/michaelsrouji/Desktop/AutoCroissant")
 bad = []
-for sk in sorted(glob.glob(".claude/skills/*/SKILL.md")):
+for sk in sorted(glob.glob(".claude/skills/*/**/*.md", recursive=True)):
     text = open(sk).read().split("\n")
     incode = False
     for i, line in enumerate(text, 1):
@@ -23,6 +23,6 @@ for sk in sorted(glob.glob(".claude/skills/*/SKILL.md")):
                 continue
             o = out.stdout.strip()
             if o == "" or o == "0" and "grep -c" not in c2 and "wc -l" not in c2:
-                bad.append((sk.split("/")[2], i, c2[:160], out.returncode))
+                bad.append((sk[15:], i, c2[:160], out.returncode))
 for b in bad: print(*b)
 print(len(bad))

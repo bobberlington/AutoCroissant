@@ -236,7 +236,7 @@ autocroissant-change-control.
 **Step 1 — Golden parses, BEFORE and AFTER.**
 
 ```bash
-cd /tmp/ac_sandbox
+cd $W/code
 S=.claude/skills/autocroissant-diagnostics-and-tooling/scripts
 mkdir -p golden_before golden_after
 # BEFORE applying your change (or run from a pristine second copy):
@@ -287,7 +287,7 @@ family).
 **Step 4 — Problem counts must not increase (both surfaces).**
 
 ```bash
-cd /tmp/ac_sandbox
+cd $W/code
 python3 $S/inspect_card_data.py --db $W/data/db --problems      # Channel A: baseline 0 (2026-10-23; 1 on 2026-07-11)
 # Channel A+B: run the full-validation one-liner from section 2 — baseline exactly 1 (Computer Virus)
 ```
