@@ -72,6 +72,24 @@ def _png(root, rel, image):
     image.save(path)
 
 
+def _pictures(path, badge=(0, 0, 200), two=(0, 200, 0), title="Name") -> dict:
+    """A two-picture PSD saved at path (a badge both show, a title each); {n: its PNG}."""
+    from psd_tools import PSDImage
+    from psd_tools.api.layers import PixelLayer
+    psd, names = PSDImage.new("RGB", (60, 90)), {1: (255, 255, 0), 2: two}
+    for name, box, colour in (("Base", (0, 0, 60, 90), (200, 30, 30)), ("Badge", (10, 60, 30, 80), badge),
+                              *((f"{title} #{n}", (10, 5, 50, 15), colour) for n, colour in names.items())):
+        layer = PixelLayer.frompil(Image.new("RGB", (box[2] - box[0], box[3] - box[1]), colour), psd, name, top=box[1], left=box[0])
+        psd.append(layer)
+        layer.visible = not name.endswith("#2")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    psd.save(str(path))
+    out = {n: card(box=(10, 60, 29, 79), colour=badge) for n in names}
+    for n, colour in names.items():
+        ImageDraw.Draw(out[n]).rectangle((10, 5, 49, 14), fill=colour)
+    return out
+
+
 @pytest.fixture(scope="session")
 def guards_template(tmp_path_factory):
     """(root, base commit, push commits): the base tree, then Alice's push and two bot commits; built once per worker."""
@@ -963,6 +981,30 @@ def test_a_psd_fix_survives_a_later_png_push(tmp_path, monkeypatch):
     comment = cg.landed_markdown(json.loads(Path(plan).read_text()), report)
     assert "- Not landed (superseded: X/Snack.png changed on the branch): `X/Snack.png`" in comment
     assert "- The rest landed in `cccccccc`" in comment
+
+
+@pytest.mark.parametrize("second", ["kept", "fixed", "renamed", "later"])
+def test_two_quick_pushes_tell_each_issue_once(cards, tmp_path, second):
+    """A card pushed again before Land: the second push's check, against the first's PSD, tells only what it brought, so
+    the first tells its issues still on the branch's PSD, never one fixed since. A second push after Land adds nothing."""
+    root, start, head = cards[0], cards[3], {}
+    one, two = (root / FOLDER / name for name in ("Twice.psd", "Again.psd" if second == "renamed" else "Twice.psd"))
+
+    def land(when):
+        out = tmp_path / when
+        cg.check(str(root), head[when], head["one"] if when == "two" else start, mode="on", out=str(out), workers=1)
+        return [line for lines in cg.land(str(out / "plan.json"), dry_run=True, local=str(root))["told"].values() for line in lines]
+    _pictures(one)
+    head["one"] = _commit(root, "a card", author="Alice")
+    told = land("one") if second == "later" else []
+    if second == "renamed":
+        one.rename(two)
+    else:
+        _pictures(two, badge=(0, 200, 200), title="Title" if second == "fixed" else "Name")
+    head["two"] = _commit(root, "the card again", author="Alice")
+    told += land("two") + (land("one") if second != "later" else [])
+    assert told.count("the Name layer is rasterized") == (second != "fixed"), told
+    assert told.count("tagged pictures without their PNG: Twice.png and Twice2.png") == 1, told
 
 
 @pytest.mark.parametrize("png_pushed", [False, True])
@@ -2102,24 +2144,6 @@ def test_a_rewrap_redraw_follows_into_the_png_unsaid(tmp_path, monkeypatch):
     assert [why for _, why in result.composer_left] == ["rewraps, not redrawn: PNG not made: G6",
                                                         "rewraps, not redrawn: no PNG that shows the PSD",
                                                         "rewraps, not redrawn: A 2.png does not show the PSD"]
-
-
-def _pictures(path, badge=(0, 0, 200), two=(0, 200, 0)) -> dict:
-    """A two-picture PSD saved at path (a badge both show, a name each); {n: its PNG}."""
-    from psd_tools import PSDImage
-    from psd_tools.api.layers import PixelLayer
-    psd, names = PSDImage.new("RGB", (60, 90)), {1: (255, 255, 0), 2: two}
-    for name, box, colour in (("Base", (0, 0, 60, 90), (200, 30, 30)), ("Badge", (10, 60, 30, 80), badge),
-                              *((f"Name #{n}", (10, 5, 50, 15), colour) for n, colour in names.items())):
-        layer = PixelLayer.frompil(Image.new("RGB", (box[2] - box[0], box[3] - box[1]), colour), psd, name, top=box[1], left=box[0])
-        psd.append(layer)
-        layer.visible = name != "Name #2"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    psd.save(str(path))
-    out = {n: card(box=(10, 60, 29, 79), colour=badge) for n in names}
-    for n, colour in names.items():
-        ImageDraw.Draw(out[n]).rectangle((10, 5, 49, 14), fill=colour)
-    return out
 
 
 @pytest.mark.parametrize("fix, pushed, lands", [({"two": (0, 255, 0)}, "", True), ({"badge": (0, 0, 255)}, "as drawn", True),

@@ -1105,6 +1105,13 @@ def added(job: Job) -> bool:
     return job.case in ("new", "beside") or (job.case in ("pair", "psd-only") and not job.psd_old)
 
 
+def _issues(job: Job, new, old, context) -> list:
+    """card_standards.check's issues on a job's PSD, as plan.json keeps them."""
+    issues = standards.check(new, job.psd, context, old=old, added=added(job))
+    told = {id(issue) for issue in standards.reported(issues)}
+    return [{**issue.as_dict(), "line": issue.line(), "told": id(issue) in told, "discord": issue.discord} for issue in issues]
+
+
 def _icon_prints(psd) -> dict:
     """{layer id: record_print with TySh} of the icon layers; None when two share an id."""
     layers = standards.icon_layers(psd)
@@ -1306,10 +1313,7 @@ def _run(source: Source, job: Job, context, parser, out: str, result: Result, ea
     if job.case == "png-only":
         return
     # guard 2
-    issues = standards.check(new, job.psd, context, old=old, added=added(job))
-    told = {id(issue) for issue in standards.reported(issues)}
-    result.issues = [{**issue.as_dict(), "line": issue.line(), "told": id(issue) in told, "discord": issue.discord}
-                     for issue in issues]
+    result.issues = _issues(job, new, old, context)
     if standards.composer_layers(new) or pixels or standards.folder_issues(new, job.psd, parser):
         fonts = partial(source.fonts_for)
         fonts.earlier = earlier                 # card_standards.relay_badges, redraw_old_glyphs
@@ -2179,7 +2183,8 @@ def plan(results: list, repository: str, before: str, after: str, mode: str) -> 
     """plan.json: the writes per card with the blobs they rest on, and the verdicts."""
     cards = []
     for result in results:
-        entry = {"card": result.name, "psd": result.job.psd, "case": result.job.case, "login": result.job.login,
+        entry = {"card": result.name, "psd": result.job.psd, "psd_old": result.job.psd_old, "case": result.job.case,
+                 "login": result.job.login,
                  "commit": result.job.commit, "export": result.export, "r10": result.r10, "issues": result.issues,
                  "notes": [t for t, _ in result.notes],
                  "told": result.told(), "error": result.error, "writes": result.writes, "png": result.job.png,
@@ -2531,7 +2536,7 @@ def check(clone: str, after: str, before: str = "", repository: str = "", author
                 results = [run_job(source, job, context, parser, out, earlier) for job in jobs]
             finally:
                 _late[:] = []
-        data = plan(results, repository, base, head, mode)
+        data = {**plan(results, repository, base, head, mode), "clone": abspath(clone)}     # land's _still_open
         follow_dups(data, source, out)
         changed = [] if whole_tree else source.diff(base, head)
         pushed = [c for c in changed if c.status in "AM"]
@@ -2744,17 +2749,56 @@ def _bot_changed(repository: str, local: str, head: str, path: str) -> bool:
     return bool(name or email) and Writer("", name, email).bot
 
 
-def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: frozenset = frozenset()) -> tuple:
+def _still_open(moved: list, here: Head, source: Source) -> dict:
     """
-    What the one Discord post says after the quiet window (section 7.3), per card PSD: the check's lines, less a card whose
-    PSD a person changed again (the later push's own check tells; a bot's change starts no run, so the lines stay) and a
-    PNG refusal whose PNG was pushed since; plus the writes that did not land
+    {psd: {a told issue's line: its line on the PSD now on the branch, "" when it is gone}} of the cards whose PSD changed
+    since their check (moved): the later push is checked against this push's PSD, so it tells only what it brought
+    itself. Judged as this push's check would judge the branch's PSD; as told when that fails, or when the PSD was only
+    renamed (not checked again).
+    """
+    out, context = {}, None
+    for entry in moved:
+        rel, sha = entry["psd"], here(entry["psd"])
+        issues = [issue for issue in entry.get("issues", ()) if issue["text"] in entry["told"]]
+        if not issues or not (sha or any(blob == entry["expect"][rel] for _, blob in here.tree.values())):
+            continue
+        out[rel] = {issue["text"]: issue["text"] for issue in issues}
+        if not sha:
+            continue
+        try:
+            if context is None:
+                errors = [] if isdir(source.clone) else ["no clone"]
+                context, _ = build_context(source, here.tree, errors)
+                if errors:
+                    raise Transient("; ".join(errors))
+            job = Job(rel, entry["case"], entry["psd_old"], sha)
+            old = png_export.open_psd(source.blob(job.psd_old), rel) if job.psd_old else None
+            now = Result(job, issues=_issues(job, png_export.open_psd(source.blob(sha), rel), old, context))
+            told = [issue for issue in now.issues if issue["text"] in now.told()]
+        except Exception:                       # best effort: as told
+            print(format_exc(), file=stderr)
+            continue
+        for issue in issues:
+            items = set(issue["items"])
+            left = next((i for i in told if i["code"] == issue["code"] and items & set(i["items"])), None)
+            out[rel][issue["text"]] = "" if left is None else (issue if items <= set(left["items"]) else left)["text"]
+    return out
+
+
+def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: frozenset = frozenset(),
+                 still: Optional[dict] = None) -> tuple:
+    """
+    What the one Discord post says after the quiet window (section 7.3), per card PSD: the check's lines, less what the
+    later push's own check tells of a card whose PSD a person changed again (all but the issues still open there; a bot's
+    change starts no run, so the lines stay), less the issues gone since and a PNG refusal whose PNG was pushed since;
+    plus the writes that did not land
     and were not replaced by the author (the bot's commit failed, a later push touched the card). A write the branch
     already holds (a re-run) is not told, nor any write when a re-run could not read the branch (an earlier attempt may
     have landed it). A numbered PNG's refusal (G8) is withdrawn as the main PNG's is.
 
     Args:
         bot_moved: The PSDs whose last change on the branch is a bot commit's
+        still: _still_open's
 
     Returns:
         ({psd: [Discord lines]}, {psd: [comment notes]})
@@ -2765,9 +2809,13 @@ def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: f
     for entry in data["cards"]:
         psd, expect, lines, notes = entry["psd"], entry.get("expect", {}), list(entry.get("told", [])), []
         by_bot = psd in bot_moved
+        issues = (still or {}).get(psd, {})
         if here and entry["case"] != "deleted" and psd in expect and not _holds(entry, psd, here(psd)) and not by_bot:
-            told[psd], after[psd] = [], ["the PSD changed again on the branch: that push's own check tells"]
+            settled = {line for write in entry.get("writes", []) for line in write.get("settles", ())}     # that run's fix too
+            told[psd] = [issues[line] for line in lines if issues.get(line) and line not in settled]
+            after[psd] = ["the PSD changed again on the branch: that push's own check tells" + (" the rest" if told[psd] else "")]
             continue
+        lines = [line for line in (issues.get(line, line) for line in lines) if line]
         if by_bot:
             notes.append("a bot commit changed the PSD since: the push's lines stand")
         export, png = entry.get("export", {}), entry.get("png", "")
@@ -2957,13 +3005,14 @@ def land(plan_path: str, repository: str = "", dry_run: bool = False, local: str
         why = str(error) if isinstance(error, (Transient, Refused)) else f"{type(error).__name__}: {error}"
         report.update(sha="", landed=[], included=[], events=[], renamed={}, error=why or type(error).__name__,
                       unread=rerun and tip is None)
+    still: dict = {}
     if tip is not None:
         here = Head(tip)
-        bot_moved = frozenset(entry["psd"] for entry in data["cards"]
-                              if entry["case"] != "deleted" and entry["psd"] in entry.get("expect", {})
-                              and not _holds(entry, entry["psd"], here(entry["psd"]))
-                              and _bot_changed(repository, local, tip.head, entry["psd"]))
-    report["told"], report["after"] = after_window(data, report, tip, bot_moved)
+        moved = [entry for entry in data["cards"] if entry["case"] != "deleted" and entry["psd"] in entry.get("expect", {})
+                 and not _holds(entry, entry["psd"], here(entry["psd"]))]
+        bot_moved = frozenset(entry["psd"] for entry in moved if _bot_changed(repository, local, tip.head, entry["psd"]))
+        still = _still_open(moved, here, Source(local or data.get("clone", ""), repository))
+    report["told"], report["after"] = after_window(data, report, tip, bot_moved, still)
     landed = {tuple(pair) for pair in report["included"]} if report["sha"] else set()
     report["records"] = [entry["records"] for entry in data["cards"]
                          if entry.get("records") and (entry["card"], entry["psd"]) in landed]

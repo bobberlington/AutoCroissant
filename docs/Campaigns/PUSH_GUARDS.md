@@ -285,12 +285,15 @@ God_Tamer.psd, Bubble.psd and 12_Reactions2.psd without their PNGs (`stale_real.
   alone, which sees every change since the checked commit. So it is refused (the step "No push run in its window",
   review 4) while a push run whose head is that commit, or comes after it, is unfinished: that run's comment has no told
   mark yet, so both would post. A head the checkout lacks (pushed since) counts too. A dry dispatch is never refused.
-- **A card whose PSD changed again** is left to the later push's run, unless the last commit that changed it is a bot's
-  (bake, Card sync, another guard run): no run follows that one, so the push's lines are told anyway (`_bot_changed`, one
+- **A card whose PSD changed again** is left to the later push's run, but for its issues: that run is checked against this
+  push's PSD and tells only what is new on it (2026-11-11), so since 2026-12-25 this run tells its own issues that the PSD
+  now on the branch still has (`_still_open`: judged as this push's check would judge that PSD; a PSD only renamed is not
+  checked again, so as told). One the later push fixed is told by neither. When the last commit that changed the PSD is a
+  bot's (bake, Card sync, another guard run) no run follows it, so the push's other lines are told too (`_bot_changed`, one
   API read per such card).
 - **The Discord post waits too** (review 2, 2026-10-22), in report mode as well (`land --dry-run`). After the window, a PNG
   refusal, or in report mode a PNG the bot would make (review 6), is withdrawn when the author pushed that PNG meanwhile, a card whose PSD changed again is left to that push's own
-  post, and a write that did not land without the author replacing it is told ("PNG not made: ...; export it in Photoshop",
+  post (but the issues still open there), and a write that did not land without the author replacing it is told ("PNG not made: ...; export it in Photoshop",
   "... (the bot could not fix it: ...)"). `card_guards.after_window`.
 - Until 2026-10-24 a runner slept out the window (free on a public repo). Without the window:
   - a fix could race an author who is still editing;
@@ -658,7 +661,7 @@ not land.**
 | An unreadable PSD, a failed download, a crashed composite | the card's error told on Discord ("PNG not made" when it needed one) and in the comment; the others go on; check exits 0 so the post and the other writes still go out, then "Fail on card errors" turns the run red (its post went out: no failure alert, and no streak mark, so the next failure is told) | a dispatch with `sha` and `cards` |
 | Not checked (the clone lacks the commit, the API is down) | exit 1, red run; "Tell Discord the run failed": one message to the standards channel per failure streak, no ping. The streak is the `card-guards-failure-told` artifact a run leaves when it sent the message or stayed quiet in a told streak: quiet only when the last finished push run left it and is not green (a re-run that passed keeps its first attempt's artifact; review 4: counting red runs hid a push after a red run that had posted its own lines) | re-run the job |
 | A gate refuses | report line, Discord, no write | the author exports in Photoshop, or fixes the PSD |
-| The author pushes again within 30 min | the older run drops the card's writes and its post line (superseded); the newer run owns it: the export is made against the burst anchor when the old PNG shows it, else a G5/G6 refusal retries against it | none |
+| The author pushes again within 30 min | the older run drops the card's writes (superseded) and tells only its issues still open on the newer PSD (4.5); the newer run owns the rest: the export is made against the burst anchor when the old PNG shows it, else a G5/G6 refusal retries against it | none |
 | The head moved during land (409/422) | retry from the new head; cards whose blobs moved stay out | none |
 | The land step fails (API 5xx, a requests error such as a reset connection or a GET past its 3 tries, a bad file) | land never raises (review 3: any exception is the error), so landed.json, the comment's "Not landed: ..." and the settled post are written; the post tells each PNG not made and fix not made; red run, the plan in the artifact, nothing half-written (one commit or none) | re-run the job; the idempotent re-check writes only what is still due |
 | The Land step is killed (job timeout, a runner lost) | no settled post: the check job's Follow up and Tell Discord do not run (section 23) and the run-failed message goes out | re-run the check job (its Comment step looks the told mark up) |
