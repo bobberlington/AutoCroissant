@@ -15,6 +15,7 @@ import shutil
 import textwrap
 from concurrent.futures import Future
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import replace
 from datetime import timedelta
 from io import BytesIO, StringIO
 from os import environ
@@ -305,8 +306,13 @@ def test_shared_bars_and_moved_titles_are_remembered():
     parts = {"12": [0.73, boxes], "13": [0.73, None], "14": [0.2, boxes]}    # a split title's parts (r4-2)
     cb.remember(card, {**baked, cb.TITLE_FITS: parts})
     assert card.title_fits == {"12": [0.73, boxes]}
-    cb.remember(card, {**baked, "psd": "99999999", cb.TITLE_FITS: parts})
-    assert card.title_fits == {}
+    assert card.ability_fits == {}                  # a verdict from before it
+    boxes = {"417": [0.73, False, 0], "4066": [0.61, True, -13], "9": [0.2, False, 0], "8": [0.8, False], "7": 0.8}
+    cb.remember(card, {**baked, cb.ABILITY_FITS: boxes})     # stacked Ability boxes
+    assert card.ability_fits == {"417": [0.73, False, 0], "4066": [0.61, True, -13]}
+    assert cb.refusal_verdict(replace(card, refusal=cb.Refusal("error", "x")))[cb.ABILITY_FITS] == card.ability_fits
+    cb.remember(card, {**baked, "psd": "99999999", cb.TITLE_FITS: parts, cb.ABILITY_FITS: boxes})
+    assert card.title_fits == {} and card.ability_fits == {}
 
 
 def test_blob_gate(github):

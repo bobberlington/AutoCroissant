@@ -2625,7 +2625,8 @@ def test_a_stacked_box_stays_in_its_row(clone, parser, chart, tmp_path, rel, psd
     """r49: each of Apex Predator's and Empress Bulblax's Ability lines is its own full-frame layer, blank rows above
     its line. Words added to a lower line printed over the line above, untold: fit_below scaled the blank rows too (the
     line rose) and lift moved it up onto that text. It is set smaller in its own row, on no other text's ink, untold;
-    Empress' added status rises onto the line above as it shrinks and moves back down, its FX layer on its own box."""
+    Empress' added status rises onto the line above as it shrinks and moves back down, its FX layer on its own box. The
+    maker's words typed back print at the maker's size and place again (the box's Edit.fits, from the verdict)."""
     paths = (tmp_path / "card.psd", tmp_path / "card.png")
     for path, blob in zip(paths, (psd_blob, png_blob)):
         path.write_bytes(card_blob(clone, blob))
@@ -2639,6 +2640,33 @@ def test_a_stacked_box_stays_in_its_row(clone, parser, chart, tmp_path, rel, psd
     others = [ink(other) for other in new.descendants() if other.kind == "type" and other.is_visible() and other is not layer]
     assert pe.size_runs(layer)[-1][2]["FontSize"] < pe.size_runs(pe.lyid_index(old)[box["id"]])[-1][2]["FontSize"]
     assert not any((ink(layer) & other).any() for other in others) and not [n for e in baked.edits for n in e.notes]
+    key, was = str(box["id"]), pe.lyid_index(old)[box["id"]]
+    assert pe.FIT_MIN <= baked.ability_fits[key][0] < 1 and baked.fit == 1
+    back = pe.set_parts(new, {key: {"text": box["text"]}}, pe.card_parts(new, rel, card_name(rel), parser),
+                        str(clone / pe.FONTS_DIR), chart, card_name(rel), parser, new, ability_fits=baked.ability_fits)[-1]
+    assert back.fits == {key: [1, False, 0]} and layer._data.transform == was._data.transform
+    assert [size for *_, size in pe.size_runs(layer)][-1] == pytest.approx(pe.size_runs(was)[-1][2], abs=0.02)
+
+
+def test_an_abilitys_copies_shrink_with_it(clone, parser, chart):
+    """SOMETHING prints its Ability three times, 2 and 3 px apart. A longer text set the first smaller (fit_below) and
+    left its two copies at full size under it, off the card; they take its size, and grow back with it."""
+    psd = PSDImage.open(_card(clone, SOMETHING)[0])
+    record = pe.card_parts(psd, SOMETHING, "SOMETHING", parser)
+    part, index = record["ability"][0], pe.lyid_index(psd)
+    layers = [index[part["id"]], *(index[f["id"]] for f in record["follow"])]
+    sizes = lambda: [pe.size_runs(layer)[0][2]["FontSize"] for layer in layers]
+    tops = lambda: {(layer.top, layer.height) for layer in layers}
+    fit, made = 1.0, sizes()
+    for more in ("\nAttacks deal 1 extra damage to every enemy creature. At the start of your turn, heal 1 HP and gain 1 "
+                 "SP. Draw a card.", ""):
+        record = pe.card_parts(psd, SOMETHING, "SOMETHING", parser)
+        edit = pe.set_parts(psd, {str(part["id"]): {"text": part["text"] + more}}, record, str(clone / pe.FONTS_DIR),
+                            chart, "SOMETHING", parser, psd, fit=fit)[-1]
+        fit = edit.fit
+        assert len(layers) == 3 == len(edit.parts) and (fit < 1) is bool(more)
+        assert sizes() == pytest.approx([size * fit for size in made], abs=0.02) and len(tops()) == 1
+        assert not any("canvas" in note for note in edit.notes)
 
 
 def test_a_line_below_its_box_grows_the_box(clone, parser, chart, tmp_path, monkeypatch):
@@ -2678,6 +2706,18 @@ def test_lines_left_undrawn_grow_the_box_first(clone, parser, chart, tmp_path):
     lines = [line for line in layout(model, pe.layout_fonts(str(clone / pe.FONTS_DIR))).lines if line.text.strip()]
     assert all(line.drawn for line in lines) and lines[-1].text.strip().endswith("enemy creature.")
     flagged(baked.fx_notes, r"^overflow: ability: its box \d+ px taller")
+
+
+def test_a_long_box_title_keeps_its_last_words(clone, parser, chart, tmp_path):
+    """Computer Virus' title is box text one line tall: the fork leaves the new title's third line undrawn, so the PNG
+    lost its last words while the bot read the whole name. Its box grows to hold them, told with every line."""
+    from psd_tools.composite.text.geometry import text_geometry
+    title = "Computer Virus appears in the Ancient Kingdom and never leaves!"
+    baked = _bake(clone, parser, VIRUS, {"name": title}, tmp_path, chart)[1]
+    layer = pe.name_layer(PSDImage.open(baked.psd_path), "Computer Virus")
+    lines = [line for line in text_geometry(layer, pe.layout_fonts(str(clone / pe.FONTS_DIR)))["lines"] if line["text"].strip()]
+    assert len(lines) == 3 and all(line["drawn"] for line in lines) and lines[-1]["text"].endswith("leaves!")
+    flagged(baked.fx_notes, r"^overflow: name: it runs onto 3 lines \(it has 1\)")
 
 
 def test_a_box_tilted_by_a_hair_grows_too(clone, parser, chart, tmp_path):

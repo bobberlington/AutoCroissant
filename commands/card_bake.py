@@ -138,6 +138,7 @@ class Card:
     title_fit: float = 1.0                      # ...and its title at (fit_title)
     title_was: Optional[list] = None            # ...from the card maker's title boxes (psd_edit Edit.was)
     title_fits: dict = field(default_factory=dict)  # ...a split title's parts': {layer id: [fit, was]} (Edit.fits)
+    ability_fits: dict = field(default_factory=dict)    # ...the stacked Ability boxes': {layer id: [fit, risen, lifted]}
     site: dict = field(default_factory=dict)    # field -> why: website only now, the card image can't print it (classify)
     by: object = None                           # the entry's _by: who asked for its fields (Edit-by trailers)
     verdict: Optional[dict] = None              # its verdict (baked or refused), for the data's verdicts.json
@@ -1152,7 +1153,8 @@ def bake_pictures(card: Card, psd, parsed: dict, parser, folder: str, fonts_dir:
                                     parses[n], parser, out, fonts_dir, colors, types_dir=types_dir, psd=psd, view=n,
                                     template=template, ability_from=ability_from, title_anchor=card.title_anchor,
                                     ability_fit=card.ability_fit, color_view=card.view, title_fit=card.title_fit,
-                                    title_was=card.title_was, title_fits=card.title_fits)
+                                    title_was=card.title_was, title_fits=card.title_fits,
+                                    ability_fits=card.ability_fits)
         if first is None:
             first = baked
         elif psd_edit.layer_records(baked.psd_path) != psd_edit.layer_records(first.psd_path):
@@ -1197,6 +1199,7 @@ FIT = "ability_fit"                             # a verdict's: the scale a bake 
 TITLE_FIT = "title_fit"                         # ...and the title at (fit_title)
 TITLE_WAS = "title_was"                         # ...from the card maker's title boxes (psd_edit Edit.was)
 TITLE_FITS = "title_fits"                       # ...a split title's parts' (psd_edit Edit.fits)
+ABILITY_FITS = "ability_fits"                   # ...the stacked Ability boxes' (Edit.fits)
 
 
 def title_anchor(verdict: Optional[dict], psd_sha: str) -> int:
@@ -1240,10 +1243,20 @@ def title_fits(verdict: Optional[dict], psd_sha: str) -> dict:
     return out
 
 
+def ability_fits(verdict: Optional[dict], psd_sha: str) -> dict:
+    """The stacked Ability boxes a verdict says a bake set smaller, on that PSD: {layer id: [fit, its blank rows scaled
+    too, px it was moved up]}."""
+    found = verdict.get(ABILITY_FITS) if isinstance(verdict, dict) and psd_sha and verdict.get("psd") == psd_sha[:8] \
+        else None
+    return {str(key): one for key, one in (found.items() if isinstance(found, dict) else ())
+            if isinstance(one, list) and [type(v) for v in one] == [float, bool, int] and psd_edit.FIT_MIN <= one[0] < 1}
+
+
 def remember(card: "Card", verdict: Optional[dict]) -> None:
     """What the card's verdict says an earlier bake of its PSD left: a moved or smaller title, a smaller Ability."""
     card.title_anchor = title_anchor(verdict, card.psd_sha)
     card.title_fits = title_fits(verdict, card.psd_sha)
+    card.ability_fits = ability_fits(verdict, card.psd_sha)
     card.ability_fit = ability_fit(verdict, card.psd_sha)
     card.title_fit = ability_fit(verdict, card.psd_sha, TITLE_FIT, psd_edit.TITLE_MIN)
     card.title_was = title_was(verdict, card.psd_sha) if card.title_fit < 1 else None
@@ -1609,7 +1622,8 @@ def bake_card(snapshot: Snapshot, card: Card, parser, fonts_dir: str, chart: Cal
                                                          psd=psd, template=template, ability_from=added,
                                                          title_anchor=card.title_anchor,
                                                          ability_fit=card.ability_fit, title_fit=card.title_fit,
-                                                         title_was=card.title_was, title_fits=card.title_fits)
+                                                         title_was=card.title_was, title_fits=card.title_fits,
+                                                         ability_fits=card.ability_fits)
                     break
                 except Refused as refused:
                     if aside is None and refused.field == "name" and OWN_TITLE.split("}")[1] in refused.why:
@@ -1696,6 +1710,10 @@ def bake_card(snapshot: Snapshot, card: Card, parser, fonts_dir: str, chart: Cal
         parts = {key: [round(fit, 6), was] for key, (fit, was) in parts.items() if fit < 1 and was}
         if card.verdict is not None and parts:
             card.verdict[TITLE_FITS] = parts
+        parts = {**card.ability_fits, **(getattr(card.baked, "ability_fits", None) or {})}
+        parts = {key: [round(fit, 6), *more] for key, (fit, *more) in parts.items() if fit < 1}
+        if card.verdict is not None and parts:
+            card.verdict[ABILITY_FITS] = parts
     except Refused as refused:
         card.refusal = refused.refusal
         if refused.code == "font":              # retried once MDW/Fonts changes (pending)
@@ -1945,6 +1963,7 @@ def refusal_verdict(card: Card) -> dict:
             **({FIT: card.ability_fit} if card.ability_fit < 1 else {}),
             **({TITLE_FIT: card.title_fit, TITLE_WAS: card.title_was} if card.title_fit < 1 else {}),
             **({TITLE_FITS: card.title_fits} if card.title_fits else {}),
+            **({ABILITY_FITS: card.ability_fits} if card.ability_fits else {}),
             "reason": f"{card.refusal.code}: {card.refusal.why}", "at": _now()}
 
 
