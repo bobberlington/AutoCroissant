@@ -248,7 +248,9 @@ def test_refresh_clears():
     cc.refresh(checks, snapshot, stats, edits, steps=steps)
     assert list(checks["cards"]) == ["abcd1234ffff"] and checks["cards"]["abcd1234ffff"]["hand"].startswith("The DEF bar")
     assert checks["cleared"] == {}
-    cc.refresh(checks, snapshot, {"A": {"blob_sha": "abcd1234ffff", "stats": {"defense": 2}}}, edits)
+    second = {"B": {"blob_sha": "abcd1234ffff", "stats": {"defense": 7}, "variant_of": "A", "duplicate_of": "A"}}   # A's picture 2
+    cc.refresh(checks, snapshot, {"A": {"blob_sha": "abcd1234ffff", "stats": {"defense": 2}}, **second}, edits)
+    assert checks["cards"]["abcd1234ffff"]["hand"] is None      # its own edit is never A's misread
     assert checks["cleared"] == {}                              # no changelog: unknown never clears
     cc.refresh(checks, snapshot, {"A": {"blob_sha": "abcd1234ffff", "stats": {"defense": 2}}}, edits, steps=steps)
     assert checks["cards"]["abcd1234ffff"]["hand"] is None and checks["cleared"] == {rel: "00000000"}

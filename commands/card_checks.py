@@ -1068,8 +1068,9 @@ def refresh(checks: dict, snapshot: Snapshot, stats: dict, edits: CardEdits, lin
     file clears its note), the records of PSDs gone from the tree out, and the people's flags that went: set on another
     PSD than the card's, changed since by more than sweeps (steps: psd_steps), whose checks are clean (build_site leaves
     them out)."""
-    cards = {card.get("blob_sha"): card for card in stats.values() if card.get("blob_sha")}
-    by_path = {card.get("path"): card for card in stats.values() if not picture_only(card) and not card.get("variant_of")}
+    own = [card for card in stats.values() if not picture_only(card) and not card.get("variant_of")]    # one a PSD
+    cards = {card.get("blob_sha"): card for card in own if card.get("blob_sha")}
+    by_path = {card.get("path"): card for card in own}
     blobs = {snapshot.sha(rel): key for key, rel in snapshot.psds.items()}
     checks["cards"] = {sha: record for sha, record in checks["cards"].items() if sha in blobs}
     def sha(path: str) -> str:
