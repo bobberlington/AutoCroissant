@@ -12016,9 +12016,10 @@ def gate_reparse(parser: PSDParser, parsed: dict, new_path: str, rel: str, jobs:
     """
     Re-parse the new PSD: the old parse with exactly the edited fields replaced (the stars read back as the edit, a
     folder card's as drawn too; the types as its icons in any order: a miss names the field), no new problems (no
-    EFFECT LAYER problem: the validator's coverage check is the FX layers' gate), one digit per edited row, the title
-    read back for a name edit, and an ability edit's FX layers back as declared: its FX layers' names in order, the ones
-    it made visible, styled, directly above the ability's top-level group (_top) (gate_fx measures what they cover).
+    EFFECT LAYER one, nor any left by an Ability edit: the validator's coverage check is the FX layers' gate; one the
+    card had stays under another edit, told on its push), one digit per edited row, the title read back for a name edit,
+    and an ability edit's FX layers back as declared: its FX layers' names in order, the ones it made visible, styled,
+    directly above the ability's top-level group (_top) (gate_fx measures what they cover).
 
     Args:
         parser: offline_parser()
@@ -12104,7 +12105,10 @@ def gate_reparse(parser: PSDParser, parsed: dict, new_path: str, rel: str, jobs:
     added = sorted(set(new["validator"]) - old_problems)
     if added:
         notes.append("validator: new problems: " + "; ".join(added))
-    if any(p.startswith("EFFECT LAYER") for p in new["validator"]):
+    stale = {p for p in new["validator"] if p.startswith("EFFECT LAYER")}
+    boxes = [*(jobs.get("parts") or {}).values(), *(jobs.get("colors") or [])]
+    if stale and ("ability" in jobs or any(one["field"] == "ability" for one in boxes)
+                  or stale - set(parsed["validator"])):
         raise Refused("reparse", "effect layer problems remain")
     title = read_name(psd, _card_name(parsed), getattr(parser, "linked", None), rel) if "name" in jobs else None
     if "name" in jobs and plain_marks(straight(title)) != plain_marks(straight(collapse(jobs["name"]))):

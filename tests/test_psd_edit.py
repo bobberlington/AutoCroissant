@@ -1872,6 +1872,26 @@ def test_a_stale_fx_layer_is_cut_again(clone, parser, chart, tmp_path):
     assert "Ability FX: Glued" in [name for _, name, _ in baked.records] and not baked.fx_notes
 
 
+def test_a_stale_fx_layer_refuses_only_its_own_edits(clone, parser, tmp_path):
+    """Marx's 'Ability FX: Glued' out of date since a push: an HP edit bakes, the problem staying as it was (it refused
+    every field). One the edit caused, or left by an Ability edit, refuses."""
+    psd_path, png_path = _card(clone, MARX)
+    psd = PSDImage.open(psd_path)
+    fx, = pe.fx_layers(psd, pe.ability_layer(psd))
+    fx.top += 200
+    path = tmp_path / "Marx.psd"
+    psd.save(str(path))
+    parsed = pe.parse_card(parser, str(path), MARX)
+    assert parsed["validator"] == ["EFFECT LAYER OUT OF DATE: Ability FX: Glued (run Effect Layers > Update all)"]
+    out = tmp_path / "new"
+    out.mkdir()
+    baked = _bake(clone, parser, MARX, {"hp": parsed["card"]["hp"] - 1}, out, paths=(str(path), png_path))[1]
+    assert baked.reparse["validator"] == parsed["validator"] and not baked.fx_notes
+    for jobs, before in (({}, []), ({"ability": parsed["card"]["ability"]}, parsed["validator"])):
+        with pytest.raises(pe.Refused, match="effect layer problems remain"):
+            pe.gate_reparse(parser, {**parsed, "validator": before}, str(path), MARX, jobs, psd, [], [])
+
+
 def test_a_moved_line_keeps_its_fx_layer(clone, chart):
     """A line the edit moves keeps its own-style FX layer, as it keeps its colours (text_align.moves): Computer Virus's
     '1st: Slime' swapped above the first line is cut again there, not deleted with its words printed plain."""
