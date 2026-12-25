@@ -852,6 +852,29 @@ def test_a_tagged_psd_bakes_each_picture_it_shows_in(github, clone, tmp_path):
     assert {k: layer.visible for k, layer in new.items()} == {k: layer.visible for k, layer in saved.items()}
 
 
+def test_a_printed_box_beside_numbered_pngs_leaves_the_others_told(github, clone, tmp_path):
+    """A Snack's title box done in Photoshop meanwhile, its Ability box changed there: both leave the entries with their
+    derived name and ability, the Ability's text kept for Redo. All of `parts` was dropped untold and the next run baked
+    the derived ability over Photoshop's."""
+    from psd_tools import PSDImage
+    _tagged_snack(github, clone, tmp_path)
+    ids = {layer.layer_id: layer for layer in PSDImage.open(str(tmp_path / "A_Snack.psd")).descendants()}
+    box = lambda field, text: {"field": field, "text": text, "was": "x", "sha": "00000000", "psd": "0123abcd", "layer": "x"}
+    files = github.files_at(github.head)
+    files[cb.EDITS_PATH] = _edits({
+        "A Snack": {"series": "S", "ability": "Gains nothing.", "_by": "web", "_at": AT, "parts": {
+            "1023": box("name", pe.part_text(None, ids[1023])), "320": box("ability", "Gains nothing.")}},
+        "A Snack2": {"series": "S", "name": "Breakfast", "_by": "web", "_at": AT}})
+    github.commit(files, "web", "Website edit: A Snack")
+    text, commits = cb.run()
+    assert len(commits) == 1, text
+    cards = _edits_at(github)["cards"]
+    assert [set(cards[name]) for name in ("A Snack", "A Snack2")] == [{"series", "_by", "_at"}] * 2 and cb.pending() == []
+    verdict = _verdict("A Snack")
+    assert verdict["parts"] == {"1023": "redundant", "320": "skipped"} and "1 layer skipped" in verdict["reason"]
+    assert verdict["skipped"]["320"]["text"] == "Gains nothing." and verdict["skipped"]["320"]["why"] == pe.CHANGED
+
+
 def _tagged_snack(github, clone, tmp_path) -> tuple:
     """A Snack tagged as §9 (the fixture script's tags, saved on a copy) with its three PNGs: (PSD path, [PNGs])."""
     import sys

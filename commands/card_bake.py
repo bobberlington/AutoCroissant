@@ -1436,11 +1436,12 @@ def _message(cards: list) -> str:
     return "\n\n".join(part for part in (f"{SUBJECT}: " + ", ".join(counts), "\n".join(lines), "\n".join(trailers)) if part)
 
 
-def _printed_already(snapshot: Snapshot, card: Card, parser, folder: str, chart=None) -> bool:
+def _printed_already(snapshot: Snapshot, card: Card, parser, folder: str, duplicates: list, chart=None) -> bool:
     """
     The redundancy check before the duplicate and no-PNG gates: when the PSD already prints every PSD-kind value of the
     entry (NME Stock's name), the values are dropped like any redundant field (no PNG is needed for that) and the
-    card goes no further. False when one would need a bake (the gate refuses it then).
+    card goes no further, its boxes settled as a bake's (card.parts for _part_verdict: a skipped one told; its pictures'
+    entries lose the derived fields too). False when one would need a bake (the gate refuses it then).
     """
     old_psd = join(folder, "old", basename(card.rel))
     snapshot.fetch(card.psd_sha, old_psd)
@@ -1450,18 +1451,19 @@ def _printed_already(snapshot: Snapshot, card: Card, parser, folder: str, chart=
                                    color_view=card.view)
     if classified.jobs or classified.refusals or not classified.redundant:
         return False
-    card.redundant = list(classified.redundant)
+    card.redundant = [f for f in classified.redundant if f != "parts"]
+    card.parts = classified.parts
     card.expect = {card.rel: card.psd_sha, **({card.png: snapshot.sha(card.png)} if card.png else {})}
     card.colors_done = [one for one, how in classified.colors if how == "redundant"]
     card.dropped = [f for f in card.redundant if f != "colors"]
-    return True
-
-
-def _rename_printed(snapshot: Snapshot, card: Card, folder: str, duplicates: list, claimed: frozenset) -> None:
-    """A printed name's rename on a card without PNG or with numbered PNGs (tagged or not): every file takes it."""
     stem = basename(card.rel)[:len(basename(card.rel)) - 4]
     card.pictures = {**({1: card.png} if card.png else {}),
                      **{int(basename(p)[len(stem):len(basename(p)) - 4]): p for p in duplicates}}
+    return True
+
+
+def _rename_printed(snapshot: Snapshot, card: Card, folder: str, claimed: frozenset) -> None:
+    """A printed name's rename on a card without PNG or with numbered PNGs (tagged or not): every file takes it."""
     plan_rename(snapshot, card, claimed)
     for png in card.renames:
         if png != card.rel:
@@ -1526,9 +1528,10 @@ def bake_card(snapshot: Snapshot, card: Card, parser, fonts_dir: str, chart: Cal
         card.png, duplicates = snapshot.png_for(card.rel)
         if not card.png or duplicates:
             card.pngs = snapshot.pngs_key(card.rel, card.key)
-            if not card.dup and _printed_already(snapshot, card, parser, folder, chart):    # nothing to bake: dropped
+            if not card.dup and _printed_already(snapshot, card, parser, folder, duplicates, chart):   # nothing to bake
                 if card.rename:                 # its files still take the name
-                    _rename_printed(snapshot, card, folder, duplicates, claimed)
+                    _rename_printed(snapshot, card, folder, claimed)
+                _part_verdict(card)
                 return
         if not card.png:
             raise Refused("unsupported-card", NO_PNG)
