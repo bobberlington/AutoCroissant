@@ -145,7 +145,9 @@ Synonyms (`SYNONYMS`, the rulebook's Abbreviations; search.js has the same table
 health/HP, star points/SP, primary field/PF, counter damage/CDMG find each other in text terms (longest key first, so
 `counter damage` is not read as `counter` + `damage`; quoted terms stay literal); attack/ATK too, only right after a
 digit or % and a space (`AFTER_NUMBER`, 2026-11-22: `+1 attack` finds `+1 ATK`; `attack` or `atk` alone stays the
-word). Since 2026-11-14 a plain text term
+word). Since 2026-12-25 a timing's words find its tag too (`TIMINGS`: `on death` (OD), `end of turn` (ENDT)); a timing
+tag or SP typed alone (`SHORT`) is a whole word in an ability (`os`: never most, cost) but any part of a name (`sp`:
+Battle Spear). Since 2026-11-14 a plain text term
 also finds (as search.js): a card whose name, title or Card Edits names, as letters and digits only (`squash`: NFD,
 accents and punctuation dropped), hold the term squashed (4+ letters anywhere, 3 or fewer only a whole name:
 `moms knife`, `hrh`), and a series' cards when the squashed term is the series, without a leading The or a closing
@@ -161,8 +163,8 @@ word's end before the next word a `'` or an abbreviation's `.` (`loose`, search.
 `/query_rulebook` and the website's Cards and Rulebook search): `cant` finds can't, `nme shop` N.M.E. shop,
 `creatures turn` creature's turn; never a sentence's end (`other creature` does not find "other. Creature", `WORD_END`);
 digits never (`05` is not 0.5); a word typed with one, and `"quoted"` terms, stay exact. After the last letter only an
-abbreviation's `.` (bold **N.M.E.**, never **turn.**). The rulebook search only (`loose(hyphen=True)`: `/query_rulebook`,
-app.js `bookRe`; not card search) also takes a `-` between two letters, and between two typed words a lone `-` with a letter
+abbreviation's `.` (bold **N.M.E.**, never **turn.**). With `loose(hyphen=True)` (`/query_rulebook`, app.js `bookRe`;
+card search too since 2026-12-25: `auto equip`, `autoequip` find auto-equip) it also takes a `-` between two letters, and between two typed words a lone `-` with a letter
 on each side (`multihit` and `multi hit` find MULTI-HIT, `negation immune` negation-immune); never a spaced or run-on
 `-` (`them out` does not find "them. - Out"), never beside a digit (`15`, `1 5` never 1-5).
 

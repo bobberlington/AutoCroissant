@@ -178,8 +178,8 @@ Normally a fast-forward: nothing in the bot's clone commits (the reminder backup
 
 ### /update — pull, restart (main.py -> update_bot.py)
 
-Sequence: stop all four loops -> "Doing a complete update of the bot!" -> "Pulling latest changes from remote!" ->
-git_pull -> "Restarting bot!" -> `restart_bot()` (process replaced; per-guild sync runs on the way back up). The jetson's
+Sequence: "Doing a complete update of the bot!" -> "Pulling latest changes from remote!" ->
+git_pull -> "Restarting bot!" -> the five loops stop -> `restart_bot()` (process replaced; per-guild sync runs on the way back up). The jetson's
 deploy is the jetson-deploy skill (pull, requirements-bot.txt, restart): /update installs no package.
 
 `force_reset:True` replaces the pull with `git fetch` + `git reset --hard origin/main`
@@ -194,7 +194,7 @@ resolve); autocroissant-change-control owns the gate.
 |---|---|
 | "Git pull failed: <err>" | Merge machinery failed; read the git error. Rebase fallback may follow. |
 | "Rebase also failed: ..." + "Manual intervention may be required." | Bot cannot self-heal the clone. SSH in, `git status`, resolve, restart. |
-| "Update failed: <err>" + "Bot was NOT restarted due to errors." | /update aborted mid-way. CRITICAL QUIRK: the queue loops were stopped BEFORE the update and nothing restarts them on failure — the bot looks alive but every queue-delivered reply (most commands) goes silent. Recover with `/restart_bot` (sends directly, still works) or a manual restart. `/pull` alone does NOT stop the loops. |
+| "Update failed: <err>" + "Bot was NOT restarted due to errors." | /update aborted; the bot keeps running on the code it has (since 2026-12-25; before, its loops stayed stopped and most replies went silent). Fix the clone, then `/update` again. |
 | "Restarting bot!" then nothing | Process replaced by execv/execl. Watch the terminal/host for the fresh startup lines. |
 
 ## 6. Multi-machine handoff runbook

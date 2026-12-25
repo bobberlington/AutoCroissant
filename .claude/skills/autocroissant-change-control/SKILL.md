@@ -52,7 +52,7 @@ rebase fallback, and the restart mechanics — lives in autocroissant-run-and-op
 - **/pull** → `git_pull()`: fetch + merge, never a reset. On merge **CONFLICT** every file takes the remote side
   (`checkout --theirs`), committed as `AUTO-RESOLVE: Merge conflict resolved (accepted remote)`. The bot's clone commits
   nothing else (the reminder backup pushes from a separate clone), so a /pull is normally a fast-forward.
-- **/update** → `update_bot()`: stops the five loops first, then `/pull` + restart. With `force_reset:True` it instead
+- **/update** → `update_bot()`: `/pull`, then stops the five loops and restarts (a failed pull leaves the bot running, 2026-12-25). With `force_reset:True` it instead
   runs `git reset --hard origin/main` (`git_reset_hard`) and restarts: it discards local code changes only (the card
   data is gitignored in `card_data/` and on GitHub).
 - **/push** was removed on 2026-10-25 (step 10). Until then it committed the pickles as `PICKLE`, rebased onto new code
