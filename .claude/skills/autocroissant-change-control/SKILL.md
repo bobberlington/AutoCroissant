@@ -298,7 +298,7 @@ and update this file.
 | Handler names unique (C5 fixed 2026-10-20) | `grep -n "def slash_set_r\|def slash_delete_" main.py` (5 distinct names) |
 | Registration pattern example block | `grep -n "update_stats = to_thread" main.py` |
 | Help dict names and lines | `grep -n "_commands = {\|def print_help" commands/help.py` |
-| Offline suite before a push | the command and count in autocroissant-validation-and-qa row 1c (1350 passed on 2026-11-23) |
+| Offline suite before a push | the command and count in autocroissant-validation-and-qa row 1c |
 | The one-sitting rule | memory `jetson-server` |
 | No pickle constants or switch | `grep -n "PKL\|CARD_SYNC" global_config.py` (no hit) |
 | diff_stats.py gate exists and documents its exit codes | `head -20 .claude/skills/autocroissant-diagnostics-and-tooling/scripts/diff_stats.py` |

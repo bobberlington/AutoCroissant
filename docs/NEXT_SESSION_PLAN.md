@@ -23,13 +23,10 @@ re-cloned blobless at main e5259412 with only main's blobs (memory `ttscardmaker
 was deleted (rebuilt 12-24, below). Finished scratch was deleted (`scratch/s1209/deleted.txt`), including the old optimization rounds'
 `opt-round3/`, `opt-round4/` and `opt-1104/` plans, and the timelines script's store `~/Documents/Tools/history.git` (`scripts/history_branch.py` re-creates it from GitHub). TC work now opens only from this repo (TC's own memory was merged).
 
-**12-24 housekeeping (owner-approved, no code change; report `docs/Finished/session-2026-12-24/README.md`):** the five
+**12-24 housekeeping (owner-approved, no bot or parser change; report `docs/Finished/session-2026-12-24/README.md`):** the five
 largest skills are an index over `reference/<topic>.md` (read the topic file, not the whole skill); agents `ac-scout` and
-`ac-worker` (the worker not yet test-run: start with one small lane); workflows need no asking when the work is truly parallel or very large (global CLAUDE.md). **First, while the
-owner isn't gaming:** the AC suite is 1347 passed with 3 `test_corpus` tests waiting for 293 old PSDs (4.07 GB). Fetch them
-once, then run `tests/test_parser_corpus.py`:
-`GIT_NO_LAZY_FETCH=1 git -C ~/Desktop/TTSCardMaker -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --filter=blob:none --stdin origin < ~/Documents/Tools/wt/scratch/corpus_missing_blobs.txt`
-(keep that file until the tests pass).
+`ac-worker` (the worker not yet test-run: start with one small lane); workflows need no asking when the work is truly parallel or very large (global CLAUDE.md). The AC suite is green
+again (1352): the corpus test is pinned to TC e5259412, whose PSDs the clone has.
 
 `git pull --ff-only` both checkouts first (TC with `GIT_NO_LAZY_FETCH=1`; a blob it lacks is fetched in one batch).
 Nothing is in flight or half-landed. `firstrepo.git` and the Discord archive are on the owner's external SSD: ask the
@@ -49,9 +46,7 @@ Research again at about 8 per lane: owner answer 19 (11-23).
 
 ## Order
 
-0. **Fetch the 293 corpus PSDs first** ("Where to start", 4.07 GB), when no game runs. Until then `test_corpus` is red for
-   Auxiliary, Creatures and Items: nothing that touches the parser or a card module ships; other work may, if those
-   three are the only reds. Nothing else is deferred: every verified item of 11-22/23 landed.
+0. Nothing is deferred: every verified item of 11-22/23 landed.
 1. **Research rounds**: about 8 per lane, a ship every 4 rounds, then stop (owner 11-21 and 11-23 answer 19; don't
    ask for a budget). Lanes `actbake` (Actions, bake, previews, PNG export, the mock-up) and `cards` (parser and card
    data, TTS, the website, the bot's queries, the tests). No ideas wait; seed from "Research" below. The fork lane
@@ -161,9 +156,10 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   ESBUILD=~/Documents/Tools/wt/scratch/esbuild/node_modules/.bin/esbuild ~/.venvs/ac-py314-fork/bin/python -m pytest
   -n 3 -q -p no:cacheprovider tests`, never with GIT_NO_LAZY_FETCH exported. `AC_SITE_SRC`: a sparse TC tree at or
   after TC main (`.github site TTS/Global.lua TTS/checks Global.xml decks.json`; without `TTS/checks` the run stops,
-  conftest `SITE_NEEDS`). 1350 passed at the final heads (AC 541feb9c + TC daca7927, 11-23; 12-02 too). Since the
+  conftest `SITE_NEEDS`). 1352 passed on 12-24 (TC e5259412). Since the
   12-09 re-clone, a failing test names only its first missing blob, so list a test's blobs up front (`git cat-file --batch-check`) and
-  fetch them in one batch; hold a multi-GB fetch while the owner games. Flaky under heavy
+  fetch them in one batch; hold a multi-GB fetch while the owner games. If the corpus pin's PSDs are gone, re-pin it to a
+  rev the clone has (`make_goldens.py --corpus <rev>`, parser unchanged since a green run) instead of fetching. Flaky under heavy
   load, re-run alone before calling a red real:
   `test_card_guards::test_the_checks_reports_come_once_that_job_ends` (reads checks.result as soon as the file exists)
   and `::test_the_bot_clone_and_records_run_here` (waits 15 s for a clone); the two timing tests of 11-21 hold since AC
@@ -299,6 +295,8 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 
 ## Owner checks (nothing is blocked on them)
 
+- [ ] `pacman.psd` and `pacman.png` sit in TTSCardMaker's top folder (Croissant, 11-26), so the card's type is `unknown` on the
+      site: which folder should it go in?
 - [ ] Load Workshop item 2202286126 in TTS once (first CI upload 11-26 04:38; save name `auto_update`; restart Steam and
       TTS if it shows the old copy).
 

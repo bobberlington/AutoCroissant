@@ -1,7 +1,7 @@
 # Session 2026-12-24: leaner Claude Code process
 
-Owner-approved housekeeping, from a brief another session relayed. No bot, parser or test code changed (only two
-skill helper scripts); the jetson is unchanged (5553f8da). The Fable push review ran: its blocker (the worker lacked the
+Owner-approved housekeeping, from a brief another session relayed. No bot or parser code changed (two skill
+helper scripts, one test line, the corpus pin); the jetson is unchanged (5553f8da). The Fable push review ran: its blocker (the worker lacked the
 `Card-sweep` trailer rule) and the other agent-rule gaps are fixed, the fixes not reviewed again.
 
 ## Done
@@ -21,11 +21,19 @@ skill helper scripts); the jetson is unchanged (5553f8da). The Fable push review
 
 ## Tests
 
-1347 passed, 1 skipped, 3 failed at a missing file, not on a parse: `test_corpus[Auxiliary]`, `[Creatures]` and `[Items]`
-need 293 old PSDs (4.07 GB) the 12-09 re-clone left out. Pushed without them on the owner's word (nothing
-here touches the parser). The fetch is in the plan, "Where to start".
+1352 passed, 0 failed. The first push went out with 3 `test_corpus` tests red: they needed 293 old PSDs (4.07 GB) the 12-09
+re-clone left out. Then (owner: "do this") the corpus pin moved from TC 2fda705b (11-10) to e5259412 (12-05), whose PSDs are
+all local: 772 PSDs, 780 parses. Checked: the 390 cards with an unchanged file parse the same; all 780 match the published
+`db/stats.json` on ability, stats, stars and types (24 printed titles differ from the published name, as the build intends).
+`test_corpus` now also covers a card in the top folder (it matched none before).
 
 ## Lesson
 
 After a re-clone a failing test names only its first missing blob, so "run, fetch, rerun" took ~8 rounds while the owner
 was gaming. List a test's blobs up front (`git cat-file --batch-check`) and hold a multi-GB fetch until the game is closed.
+Ask first whether the pin still has to be that old: moving it needed no download.
+
+## For the owner
+
+`pacman.psd` and `pacman.png` sit in TTSCardMaker's top folder (Croissant, 11-26): the card's type is `unknown` on the site
+until it moves into a card folder.
