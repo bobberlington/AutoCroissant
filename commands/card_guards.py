@@ -1620,7 +1620,7 @@ def _rewrapped_pngs(out: str, result: Result, pushed, fixed, shown: dict, faces=
                               fonts=faces)
     refused = [why for data, why in found.numbered.values() if data == b""]
     if found.outcome == "refused" or refused:
-        return left(found.why or refused[0])
+        return left(found.why or next(iter(refused), ""))
     what = (["the Single-line Composer's rewrap"] if fixed.rewrapped else []) + [standards.PIXEL_LINES[k] for k in kinds]
     line = f"re-exported for {' and '.join(what)}"
     writes = [(path, data) for path, (data, _) in sorted(found.numbered.items()) if data]
@@ -2768,20 +2768,22 @@ def _still_open(moved: list, here: Head, source: Source) -> dict:
         try:
             if context is None:
                 errors = [] if isdir(source.clone) else ["no clone"]
-                context, _ = build_context(source, here.tree, errors)
-                if errors:
+                built, _ = build_context(source, here.tree, errors)
+                if errors:                      # never judged without a chart or a name: an issue would look gone
                     raise Transient("; ".join(errors))
+                context = built
             job = Job(rel, entry["case"], entry["psd_old"], sha)
             old = png_export.open_psd(source.blob(job.psd_old), rel) if job.psd_old else None
             now = Result(job, issues=_issues(job, png_export.open_psd(source.blob(sha), rel), old, context))
             told = [issue for issue in now.issues if issue["text"] in now.told()]
+            lines = {}
+            for issue in issues:
+                items = set(issue["items"])
+                left = next((i for i in told if i["code"] == issue["code"] and items & set(i["items"])), None)
+                lines[issue["text"]] = "" if left is None else (issue if items <= set(left["items"]) else left)["text"]
+            out[rel] = lines
         except Exception:                       # best effort: as told
             print(format_exc(), file=stderr)
-            continue
-        for issue in issues:
-            items = set(issue["items"])
-            left = next((i for i in told if i["code"] == issue["code"] and items & set(i["items"])), None)
-            out[rel][issue["text"]] = "" if left is None else (issue if items <= set(left["items"]) else left)["text"]
     return out
 
 

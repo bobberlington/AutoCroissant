@@ -1007,6 +1007,23 @@ def test_two_quick_pushes_tell_each_issue_once(cards, tmp_path, second):
     assert told.count("tagged pictures without their PNG: Twice.png and Twice2.png") == 1, told
 
 
+def test_cards_pushed_again_keep_their_lines_without_a_whole_context(tmp_path, monkeypatch):
+    """The status chart unread at Land: no card is judged without it, the second no more than the first."""
+    monkeypatch.setattr(cg, "build_context", lambda source, tree, errors: (errors.append("no chart"), (object(), None))[1])
+    monkeypatch.setattr(cg, "_issues", lambda *a: [])
+    monkeypatch.setattr(cg.png_export, "open_psd", lambda *a: None)
+    moved = [{"psd": f"X/{n}.psd", "psd_old": "", "case": "new", "expect": {f"X/{n}.psd": "b1"}, "told": ["hidden"],
+              "issues": [{"code": "R4", "text": "hidden", "items": ["a"]}]} for n in "AB"]
+
+    class Tip:
+        tree = {}
+
+        def __call__(self, path):
+            return "b2"
+    source = SimpleNamespace(clone=str(tmp_path), blob=lambda sha: b"")
+    assert cg._still_open(moved, Tip(), source) == {f"X/{n}.psd": {"hidden": "hidden"} for n in "AB"}
+
+
 @pytest.mark.parametrize("png_pushed", [False, True])
 def test_r1_is_untold_once_its_tags_fix_lands(tmp_path, monkeypatch, png_pushed):
     """Owner 2026-11-03, the guards set plain timing tags as badges: R1 is not told when the fixed PSD lands; when the
