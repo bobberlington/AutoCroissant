@@ -112,11 +112,25 @@ def test_bot(repo):
 
 
 def test_website_synonyms_are_the_bots():
-    """search.js's SYNONYMS and AFTER_NUMBER are the bot's tables."""
+    """search.js's SYNONYMS, TIMINGS and AFTER_NUMBER are the bot's tables."""
     js = (SITE_SRC / "site" / "assets" / "search.js").read_text(encoding="utf-8")
-    for name in ("SYNONYMS", "AFTER_NUMBER"):
+    for name in ("SYNONYMS", "TIMINGS", "AFTER_NUMBER"):
         table = re.search(rf"const {name} = \{{(.*?)\}};", js, re.S).group(1)
         assert dict(re.findall(r'"?([a-z][a-z ]*)"?: "([a-z ]+)"', table)) == getattr(qc, name), name
+
+
+def test_timing_words_and_tags(tmp_path):
+    """A timing's words find its tag; a tag (or SP) alone is a word in an ability, never inside others, and any part of a
+    name; the bot and the website alike."""
+    cards = [dict(name="Kracko", type="creature", ability="(OD) Heal 2 HP."), dict(name="Imp", type="creature", ability="On death, lose 1 SP."),
+             dict(name="Stew", type="item", ability="Food in this mode costs less."), dict(name="Blood Spear", type="item", ability="Throw it."),
+             dict(name="Totem", type="field", ability="(WOF) +1 SPD.")]
+    rows = [("on death", {"Kracko", "Imp"}), ("od", {"Kracko", "Imp", "Blood Spear"}), ("while on field", {"Totem"}), ("os", set()),
+            ("sp", {"Imp", "Blood Spear"}), ("on death & heal", {"Kracko"})]
+    repo = _repo(cards)
+    assert [_shown(repo, repo.ability_search_engine(q, near=False).index) for q, _ in rows] == [found for _, found in rows]
+    assert _website(tmp_path, [q for q, _ in rows], cards) == [found for _, found in rows]
+    assert repo.ability_hits("OD") == 2
 
 
 def test_attack_after_a_number_finds_atk(tmp_path):
@@ -794,17 +808,19 @@ process.stdout.write(JSON.stringify([await press(true, enter), await press(false
 
 def test_words_typed_without_punctuation(tmp_path, monkeypatch):
     """A word typed without ' or . also finds it printed with them after a letter (cant: can't, nme: N.M.E.), never a
-    sentence's end between two words; digits never (05 is not 0.5); quoted or typed with them: exact. Cards and
-    rulebook, the bot and the website alike; the rulebook's a - too, a lone one between two words' letters (multihit,
-    multi hit: multi-hit; never 'them. - Out', 15 never 1-5)."""
+    sentence's end between two words; digits never (05 is not 0.5); quoted or typed with them: exact; a - too, a lone
+    one between two words' letters (multihit, multi hit: multi-hit; never 'them. - Out', 15 never 1-5). Cards and
+    rulebook, the bot and the website alike."""
     from pandas import DataFrame
     cards = [dict(name="Gag", type="debuff", ability="Can't attack."), dict(name="Tilt", type="item", ability="A cant."),
              dict(name="Shop", type="item", ability="Buy an N.M.E. shop item."),
              dict(name="Half", type="item", ability="Heal 0.5 HP."),
-             dict(name="Clot", type="minion", ability="Its parent creature. Attacks hit the owners' foes.")]
+             dict(name="Clot", type="minion", ability="Its parent creature. Attacks hit the owners' foes."),
+             dict(name="Quote", type="item", ability="Auto-equip. Roll 1-5 on them. - Out.")]
     rows = [("cant", {"Gag", "Tilt"}), ("can't", {"Gag"}), ('"cant"', {"Tilt"}), ('"can\'t"', {"Gag"}),
             ("nme shop", {"Shop"}), ("05", set()), ("0.5", {"Half"}), ("creature attacks", set()),
-            ("owners foes", {"Clot"})]
+            ("owners foes", {"Clot"}), ("auto equip", {"Quote"}), ("autoequip", {"Quote"}), ("auto-equip", {"Quote"}),
+            ("them out", set()), ("1 5", set())]
     repo = _repo(cards)
     assert [_shown(repo, repo.ability_search_engine(q, near=False).index) for q, _ in rows] == [c for _, c in rows]
     assert _website(tmp_path, [q for q, _ in rows], cards) == [c for _, c in rows]

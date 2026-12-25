@@ -54,8 +54,12 @@ KIND_NAMES = {"field card": ("field",), "minion": ("minion",), "item": ("item",)
 SYNONYMS = {"damage": "dmg", "dmg": "damage", "defense": "def", "def": "defense", "speed": "spd", "spd": "speed",
             "health": "hp", "hp": "health", "star points": "sp", "sp": "star points", "primary field": "pf",
             "pf": "primary field", "counter damage": "cdmg", "cdmg": "counter damage"}   # either finds both (rulebook)
+TIMINGS = {"on your turn": "oyt", "at any time": "aat", "beginning of turn": "bot", "end of turn": "endt",
+           "beginning of global turn": "bogt", "end of global turn": "endgt", "on first summon": "ofs", "on summon": "os",
+           "on death": "od", "while on field": "wof"}   # a timing's words also find its tag
+SHORT = {"sp": "star points", **{tag: words for words, tag in TIMINGS.items()}}   # typed alone: a word (os, not 'cost')
 AFTER_NUMBER = {"attack": "atk", "atk": "attack"}       # only after a number (+1 attack: +1 ATK); attack alone stays a word
-SYNONYM_WORDS = compile(r"\b(" + "|".join(sorted(SYNONYMS, key=len, reverse=True))   # longest key first
+SYNONYM_WORDS = compile(r"\b(" + "|".join(sorted([*SYNONYMS, *TIMINGS], key=len, reverse=True))   # longest first
                         + "".join(r"|(?<=[\d%] )" + word for word in AFTER_NUMBER) + r")\b")
 BULLET = compile(r"^[-•*]\s+")                           # a rulebook line's own bullet: the reply adds one
 EMOJI = compile(r"(<a?:\w+:\d+>)")                     # Discord emoji markup: never bolded inside
@@ -76,7 +80,7 @@ ABBREVIATION = compile(r"(?:^|(?<=\. ))\(?([A-Z]+(?:/[A-Z]+)*)\)?\s*=\s*([^.\n]+
 PUNCT = "[.'\u2019]"                                      # what a word typed without them also finds (loose)
 ABBR_END = r"(?:(?<=\.[a-z])\.)?"                          # after the last letter: only an abbreviation's '.' (N.M.E.)
 WORD_END = r"(?:['\u2019]|(?<=\.[a-z])\.)?"                 # before the next word: a ' or ABBR_END, never a sentence's end
-JOIN = "[.'\u2019-]"                                     # the rulebook's PUNCT (loose hyphen): a '-' too
+JOIN = "[.'\u2019-]"                                     # PUNCT with loose's hyphen: a '-' too
 HYPHEN = r"(?<![.'\u2019])-"                              # or a lone '-' as two words' gap, just after a letter
 AS_OF_EDITS_NOTE = ("Database edits (website, Discord) are versions of their own only since late October "
                     "2026: an older version shows those it had when it was replaced.")
@@ -112,7 +116,7 @@ def loose(text: str, char=escape, gap: Optional[str] = None, hyphen: bool = Fals
     """text as a regex (search.js loose): a word typed without ' \u2019 or . also finds one printed between its letters
     (cant: can't), a ' or an abbreviation's . at its end (nme shop: N.M.E. shop; never 'other. Creature'); digits never
     (05 is not 0.5); a word typed with one is exact. char: a character's regex; gap: a space run's (else itself);
-    hyphen (the rulebook's): - too, and a lone - between two words' letters (multihit, multi hit: multi-hit)."""
+    hyphen: - too, and a lone - between two words' letters (multihit, multi hit: multi-hit)."""
     punct, words, out = JOIN if hyphen else PUNCT, split(r"(\s+)", text), []
     for at, word in enumerate(words):
         if at % 2:
@@ -673,7 +677,7 @@ class CardRepository:
                 list(names.get(CardAuthors.key(str(label)), [])) + list(was.get(label, ()))
             flat = lambda p: "\n" + "\n".join(map(squash, p)) + "\n"
             series = [df[c] if c in df else [None] * len(df) for c in ("series", "subseries")]
-            rows, prints, flats = [], [], []
+            rows, prints, flats, names_only = [], [], [], []
             for label, title, ability in zip(df.index, titles(df), df["ability"]):
                 p = parts(label, title)
                 text = " ".join(ability.split()) if isinstance(ability, str) else ""
@@ -681,11 +685,13 @@ class CardRepository:
                 words = icon_words(text)
                 rows.append(f"{prints[-1]}\n{words.lower()}" if words else prints[-1])
                 flats.append(flat(p))
+                names_only.append("\n".join(p).lower())
             pics = [parts(label, title) for label, title in zip(pictures.index, titles(pictures))]
             self._hay = (df, sha, Series(rows, index=df.index, dtype=object), flats,
                          [series_names(s) | series_names(u) for s, u in zip(*series)],
                          Series(["\n".join(p).lower() for p in pics], index=pictures.index, dtype=object),
-                         [flat(p) for p in pics], pictures, Series(prints, index=df.index, dtype=object))
+                         [flat(p) for p in pics], pictures, Series(prints, index=df.index, dtype=object),
+                         Series(names_only, index=df.index, dtype=object))
         return self._hay[8 if printed else 2]
 
     def _plain_matches(self, text: str, pictures: bool = False, whole: bool = False):
@@ -712,15 +718,18 @@ class CardRepository:
 
     @staticmethod
     def _text_pattern(text: str) -> str:
-        """A regex for a text term: the text (loose: cant finds can't), each SYNONYMS word also finding its other (damage
-        DMG, SP star points...), an AFTER_NUMBER word after a number too (+1 attack: +1 ATK)."""
+        """A regex for a text term: the text (loose: cant finds can't, auto equip auto-equip), each SYNONYMS word also
+        finding its other (damage DMG, SP star points...), a timing's words its tag (on death: (OD)), an AFTER_NUMBER word
+        after a number too (+1 attack: +1 ATK); a SHORT one alone: as a word, or its words."""
+        if text in SHORT:
+            return f"(?:(?<![a-z]){text}(?![a-z])|{SHORT[text]})"
         parts = SYNONYM_WORDS.split(text)
         out = []
         for i, part in enumerate(parts):
             if i % 2 == 0:
-                out.append(loose(part))
+                out.append(loose(part, hyphen=True))
                 continue
-            other = SYNONYMS.get(part) or AFTER_NUMBER[part]
+            other = SYNONYMS.get(part) or TIMINGS.get(part) or AFTER_NUMBER[part]
             other = r"\b" + other + r"\b" if len(other) < len(part) else other      # dmg as a word, not in "admg"
             out.append("(?:" + part + "|" + other + ")")
         return "".join(out)
@@ -887,6 +896,9 @@ class CardRepository:
         if self._type_names(ability):                   # a type's name: abilities as printed (else its type's cards)
             hay = self._haystack(printed=True)
         found = hay.str.contains(pattern, na=False).values | self._plain_matches(ability)
+        if ability in SHORT:                            # a word in an ability, anywhere in a name (sp: Battle Spear)
+            pattern = ability
+            found = found | self._hay[9].str.contains(pattern, na=False).values
         exact_matches = self._with_pictures(found, pattern, ability)
         if not len(exact_matches) and by_series:              # a series by words, else a type by name
             series = self._by_series(ability, notes)
