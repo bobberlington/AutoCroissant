@@ -696,12 +696,10 @@ def test_a_bake_opens_each_psd_once(github, clone, monkeypatch):
 
 def test_a_card_refused_after_its_stars_names_both_refusals(github, monkeypatch):
     """Stars refused, then the card's last field (types, then hp) too: the card's verdict names both, the stars once."""
-    def outside(before, psd, edit):
+    def outside(edit):
         raise pe.Refused("region", f"{edit.field}: the card changes 9 pixels outside the edited box", edit.field)
-    monkeypatch.setattr(pe, "gate_outside", outside)
-    monkeypatch.setattr(pe, "gate_dirty", lambda old, new, edits, keep=None, icon=False: outside(None, new, edits[0]))
-    monkeypatch.setattr(pe, "render_all", lambda psd: None)    # no render: the whole-card gates pass
-    monkeypatch.setattr(pe, "gate_untouched", lambda before, psd, edits: None)
+    monkeypatch.setattr(pe, "gate_step", lambda old, new, edits, last: outside(edits[-1]))
+    monkeypatch.setattr(pe, "gate_dirty", lambda old, new, edits, keep, icon, last, rest: outside(rest[0]))
     monkeypatch.setattr(pe, "set_stat", lambda *a, **k: (_ for _ in ()).throw(pe.Refused("unsupported-card", "hp: no stat row")))
     stars, types = (f"region: {f}: the card changes 9 pixels outside the edited box" for f in ("stars", "types"))
     for fields, last in (({"stars": 3, "types": ["wind", "light"]}, types), ({"stars": 3, "hp": 8}, "unsupported-card: hp: no stat row")):

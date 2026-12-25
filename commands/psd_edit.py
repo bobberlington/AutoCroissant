@@ -10406,7 +10406,7 @@ def drawable(psd: PSDImage) -> None:
 
 
 def render_all(psd: PSDImage) -> np.ndarray:
-    """The whole card rendered from its layers (no ICC, no preview), uint8 RGBA: gate_outside's before and after;
+    """The whole card rendered from its layers (no ICC, no preview), uint8 RGBA (PSD_DIRTY_VERIFY);
     refused when the fork cannot draw it (drawable)."""
     drawable(psd)
     return np.asarray(psd.composite(viewport=(0, 0, psd.width, psd.height), ignore_preview=True,
@@ -10479,62 +10479,8 @@ def render_cache(shared: bool = False):
     return (shared and rcache.active()) or rcache.RenderCache()
 
 
-def gate_outside(before: np.ndarray, psd: PSDImage, edit: Edit) -> np.ndarray:
-    """
-    A stars or types edit changes the card's render only inside its region: the whole card rendered after it differs
-    from the render before it nowhere else (a star's clipped Curves left on another layer, an adjustment in a copied
-    pass-through group would). Run after each such edit, before the text and stat edits.
-
-    Args:
-        before: render_all() of the card before the edit
-        psd: The card with the edit applied
-        edit: The edit
-
-    Returns:
-        render_all() now (the next edit's before); raises Refused("region", field: the edit's) for any pixel outside
-    """
-    after = render_all(psd)
-    diff = _px_differ(before, after)
-    if edit.region:
-        x0, y0, x1, y1 = edit.region
-        diff[y0:y1, x0:x1] = False
-    outside = int(diff.sum())
-    if outside:
-        raise Refused("region", f"{edit.field}: the card changes {outside} pixels outside the edited box", edit.field)
-    return after
-
-
-def gate_untouched(before: np.ndarray, psd: PSDImage, edits: list) -> None:
-    """
-    The text and stat edits change the card's render only inside their regions, where the PNG takes the new pixels: a
-    layer put above the Text group, its clip chain's base, or an adjustment left on another layer would change the PSD
-    and not the PNG (review 2026-10-24: Claw's new FX layer took MagentaSmorg and Exposure 1 off its title). The stat
-    edits' digits stay in their rows: every edit's region is left out (review 2026-10-24: a stat's with a text edit's).
-
-    Args:
-        before: render_all() of the card before them (after its stars and types edits)
-        psd: The card with them applied
-        edits: Them, the stat edits too
-
-    Returns:
-        None; raises Refused("region") for any pixel outside every region more than UNTOUCHED_LEVELS off
-    """
-    after = render_all(psd)
-    diff = _px_differ(before, after)
-    for edit in edits:
-        if edit.region:
-            x0, y0, x1, y1 = edit.region
-            diff[max(y0, 0):max(y1, 0), max(x0, 0):max(x1, 0)] = False
-    ys, xs = np.nonzero(diff)
-    near = np.abs(before[ys, xs].astype(np.int16) - after[ys, xs]).max(axis=1) <= UNTOUCHED_LEVELS
-    outside = int((~near).sum())
-    if outside:
-        raise Refused("region", "%s: the card changes %d pixels outside the edited boxes"
-                      % (", ".join(edit.field for edit in edits), outside))
-
-
 # ========================
-# Dirty box: the untouched gate renders only where old and new can differ (K-1, owner 2026-10-25)
+# Dirty box: the region gates render only where old and new can differ (K-1, owner 2026-10-25)
 # ========================
 DIRTY_VERIFY = "PSD_DIRTY_VERIFY"   # env: "1" renders whole too and raises on any difference (on in tests/conftest.py)
 DIRTY_SLACK = 4                     # px past a group effect's reach
@@ -10736,74 +10682,128 @@ def dirty_box(old: PSDImage, new: PSDImage, lines: Optional[dict] = None) -> Opt
     return box and clip_to(box, (0, 0, w, h))
 
 
-def gate_dirty(old: PSDImage, new: PSDImage, edits: list, keep: Optional[dict] = None,
-               icon: bool = False) -> np.ndarray:
+def gate_step(old: PSDImage, new: PSDImage, edits: list, last: Optional[tuple]) -> Optional[tuple]:
     """
-    gate_untouched over the edits' regions and dirty_box(old, new) only: the card rendered there before and after
-    (in the bake's RenderCache; under OLD_BESIDE before in a thread of its own, uncached), not whole twice. With
-    PSD_DIRTY_VERIFY=1 both are rendered whole too and any difference (a pixel changed outside the box, a box render
-    unlike the whole one's) raises RuntimeError.
+    A stars or types edit (edits' last) that others follow changes the card's render only inside its region: no pixel
+    elsewhere differs from the card before it (a star's clipped Curves left on another layer, an adjustment in a copied
+    pass-through group would). old is drawn only when the box new can differ in reaches past that region.
+
+    Args:
+        edits: The card's stars and types edits so far
+        last: The step before: this one's return
+
+    Returns:
+        (box, new drawn there): outside it the card is still as old draws it (None: everywhere); raises
+        Refused("region", field: the edit's)
+    """
+    from psd_tools.composite import rcache
+    edit = edits[len(edits) - 1]
+    with rcache.frozen(new):
+        box = union_box([_gate_box(old, new, [edit], {}), last and last[0]])
+        if box is None:
+            return None
+        pins = text_kwargs(new, "preview", edited_ids(edits))
+        drawn = _draw_box(new, box, pins)
+        if environ.get(DIRTY_VERIFY) == "1":
+            _verify_dirty(old, new, box, None, drawn, pins)
+    if not edit.region or union_box([edit.region, box]) != tuple(edit.region):
+        _refuse_beyond(_after_last(_draw_box(old, box, look_kwargs(old)), box, last), drawn, box, [edit], True)
+    return box, drawn
+
+
+def _gate_box(old: PSDImage, new: PSDImage, edits: list, lines: dict) -> Optional[tuple]:
+    """The edits' regions and dirty_box(old, new)."""
+    canvas = (0, 0, new.width, new.height)
+    return union_box([clip_to(edit.region, canvas) for edit in edits if edit.region] + [dirty_box(old, new, lines)])
+
+
+def _draw_box(psd: PSDImage, box: tuple, kwargs: dict) -> np.ndarray:
+    return np.asarray(psd.composite(viewport=box, ignore_preview=True, apply_icc=False, **kwargs).convert("RGBA"))
+
+
+def gate_dirty(old: PSDImage, new: PSDImage, edits: list, keep: Optional[dict] = None,
+               icon: bool = False, last: Optional[tuple] = None, rest: Optional[list] = None) -> np.ndarray:
+    """
+    The edits change the card's render only inside their regions, where the PNG takes the new pixels: a layer put above
+    the Text group, its clip chain's base, or an adjustment left on another layer would change the PSD and not the PNG
+    (review 2026-10-24: Claw's new FX layer took MagentaSmorg and Exposure 1 off its title). Drawn inside the regions and
+    dirty_box(old, new) only (in the bake's RenderCache; under OLD_BESIDE before in a thread of its own, uncached). With
+    PSD_DIRTY_VERIFY=1 whole too: any difference (a pixel changed outside the box, a box render unlike the whole one's)
+    raises RuntimeError.
 
     Args:
         keep: apply_jobs' dict: new is drawn as the merge draws it (text_kwargs "preview", the edits' layers pinned)
             and its box, that render and the ids go in it (the merge and gate_idempotence cut their regions from them)
-        icon: edits is a card's lone stars or types edit: refused as gate_outside refuses it (its field)
+        icon: rest is a stars or types edit: no pixel outside its region (gate_step's refusal); else none more than
+            UNTOUCHED_LEVELS off
+        last: gate_step's of the stars and types edits before rest: the card rest is judged against (None: old)
+        rest: The edits after those (None: all)
 
     Returns:
-        A canvas-sized render_all(old) valid inside the box only (baseline's crop_pair reads the regions, inside it);
-        raises Refused("region") as gate_untouched does
+        A canvas-sized render of old valid inside the box only (baseline's crop_pair reads the regions, inside it);
+        raises Refused("region")
     """
     from psd_tools.composite import rcache
     with rcache.frozen(new):                    # new only read here: its draws reuse dirty_box's keys
-        return _gate_dirty(old, new, edits, keep, icon)
+        return _gate_dirty(old, new, edits, keep, icon, last, edits if rest is None else rest)
 
 
-def _gate_dirty(old: PSDImage, new: PSDImage, edits: list, keep: Optional[dict], icon: bool) -> np.ndarray:
-    w, h = new.width, new.height
-    box = union_box([clip_to(edit.region, (0, 0, w, h)) for edit in edits if edit.region]
-                    + [dirty_box(old, new, _lines(edits))])
-    shown = np.zeros((h, w, 4), np.uint8)
-    diff = after = None
+def _gate_dirty(old: PSDImage, new: PSDImage, edits: list, keep: Optional[dict], icon: bool, last: Optional[tuple],
+                rest: list) -> np.ndarray:
+    box = union_box([_gate_box(old, new, edits, _lines(edits)), last and last[0]])
+    shown = np.zeros((new.height, new.width, 4), np.uint8)
+    after = None
     pins = look_kwargs(new) if keep is None else text_kwargs(new, "preview", edited_ids(edits))
     if box is not None:
         x0, y0, x1, y1 = box
-        flags = dict(viewport=box, ignore_preview=True, apply_icc=False)
-        drawn = lambda psd, kw: np.asarray(psd.composite(**flags, **kw).convert("RGBA"))
         if OLD_BESIDE:                          # a RenderCache is one thread's: old's draws with none: one pass
             pool = ThreadPoolExecutor(1, thread_name_prefix="old")
-            ahead = pool.submit(_uncached, drawn, old, look_kwargs(old))
+            ahead = pool.submit(_uncached, _draw_box, old, box, look_kwargs(old))
             pool.shutdown(wait=False)
             try:
-                after = drawn(new, pins)
+                after = _draw_box(new, box, pins)
             finally:
                 wait([ahead])
             before = ahead.result()
         else:
-            before, after = drawn(old, look_kwargs(old)), drawn(new, pins)
+            before, after = _draw_box(old, box, look_kwargs(old)), _draw_box(new, box, pins)
         shown[y0:y1, x0:x1] = before
         if keep is not None:
             keep.update(box=box, after=after, edited=edited_ids(edits))
-        diff = np.zeros((h, w), bool)
-        diff[y0:y1, x0:x1] = _px_differ(before, after)
     if environ.get(DIRTY_VERIFY) == "1":
         _verify_dirty(old, new, box, shown, after, pins)
-    if diff is not None:
-        for edit in edits:
-            if edit.region:
-                x0, y0, x1, y1 = edit.region
-                diff[max(y0, 0):max(y1, 0), max(x0, 0):max(x1, 0)] = False
-        outside = int(diff.sum())
-        if outside and icon:
-            raise Refused("region", f"{edits[0].field}: the card changes {outside} pixels outside the edited box",
-                          edits[0].field)
-        if outside:                             # 1-2 levels off looks the same, as in gate_untouched
-            ys, xs = np.nonzero(diff)
-            ys, xs = ys - box[1], xs - box[0]
-            outside = int((np.abs(before[ys, xs].astype(np.int16) - after[ys, xs]).max(axis=1) > UNTOUCHED_LEVELS).sum())
-        if outside:
-            raise Refused("region", "%s: the card changes %d pixels outside the edited boxes"
-                          % (", ".join(edit.field for edit in edits), outside))
+    if box is not None and rest:
+        _refuse_beyond(_after_last(before, box, last), after, box, rest, icon)
     return shown
+
+
+def _after_last(before: np.ndarray, box: tuple, last: Optional[tuple]) -> np.ndarray:
+    """old drawn in box, with gate_step's last render (its box inside) over it."""
+    if last is None:
+        return before
+    (x0, y0, x1, y1), drawn = last
+    out = before.copy()
+    out[y0 - box[1]:y1 - box[1], x0 - box[0]:x1 - box[0]] = drawn
+    return out
+
+
+def _refuse_beyond(was: np.ndarray, now: np.ndarray, box: tuple, edits: list, icon: bool) -> None:
+    """Refused("region") when two renders of box differ outside the edits' regions (gate_step, gate_dirty)."""
+    diff = _px_differ(was, now)
+    for edit in edits:
+        at = clip_to(edit.region, box) if edit.region else None
+        if at:
+            diff[at[1] - box[1]:at[3] - box[1], at[0] - box[0]:at[2] - box[0]] = False
+    outside = int(diff.sum())
+    if outside and icon:
+        raise Refused("region", f"{edits[0].field}: the card changes {outside} pixels outside the edited box",
+                      edits[0].field)
+    if outside:                                 # 1-2 levels off looks the same
+        ys, xs = np.nonzero(diff)
+        outside = int((np.abs(was[ys, xs].astype(np.int16) - now[ys, xs]).max(axis=1) > UNTOUCHED_LEVELS).sum())
+    if outside:
+        raise Refused("region", "%s: the card changes %d pixels outside the edited boxes"
+                      % (", ".join(edit.field for edit in edits), outside))
 
 
 def _lines(edits: list) -> dict:
@@ -10823,7 +10823,7 @@ def _uncached(call, *args):
     return Context().run(call, *args)
 
 
-def _verify_dirty(old: PSDImage, new: PSDImage, box: Optional[tuple], shown: np.ndarray,
+def _verify_dirty(old: PSDImage, new: PSDImage, box: Optional[tuple], shown: Optional[np.ndarray],
                   after: Optional[np.ndarray], pins: dict) -> None:
     """PSD_DIRTY_VERIFY: the whole renders (no cache; new with gate_dirty's pins) equal gate_dirty's inside the box and
     each other outside it."""
@@ -10837,7 +10837,7 @@ def _verify_dirty(old: PSDImage, new: PSDImage, box: Optional[tuple], shown: np.
     outside[y0:y1, x0:x1] = False
     if outside.any():
         raise RuntimeError(f"dirty box {box}: {int(outside.sum())} pixels changed outside it")
-    if box and not (np.array_equal(before[y0:y1, x0:x1], shown[y0:y1, x0:x1])
+    if box and not ((shown is None or np.array_equal(before[y0:y1, x0:x1], shown[y0:y1, x0:x1]))
                     and np.array_equal(whole[y0:y1, x0:x1], after)):
         raise RuntimeError(f"dirty box {box}: its render differs from the whole card's")
 
@@ -12767,32 +12767,25 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
 
     # stars and types first (a title edit then clears the new stars), text next, the ability first: its FX records shift
     # the record indices of the digits and of a Name above them (Fire Staff's); the icon edits' indices are read once
-    # all are in (index_icons). The card is rendered whole only once an edit is made (a refused one costs none), in one
-    # RenderCache (the caller's when open), and without a stars or types edit or with a lone one only inside the dirty
-    # box (gate_dirty)
-    cache, first = render_cache(shared=True), None
-    lone = len(jobs) == 1 and next(iter(jobs)) in ICON_FIELDS
+    # all are in (index_icons). The card is rendered only once an edit is made (a refused one costs none), in one
+    # RenderCache (the caller's when open), inside the box it changes: after a stars or types edit others follow
+    # (gate_step), then with all in (gate_dirty)
+    cache, first, last, left = render_cache(shared=True), None, None, len(jobs)
     before, edits = record_map(new), []
     placed = placed_title(new, _card_name(parsed), getattr(parser, "linked", None), _card_path(parsed) or rel) \
         if "name" in jobs else None
     for name, value in sorted(jobs.items(), key=lambda job: (job[0] == "colors", job[0] not in ICON_FIELDS,
                                                              job[0] in (*STAT_FIELDS, "creatures"), job[0] == "name")):
+        left -= 1
         if name in ICON_FIELDS:
             try:
                 plan = plan_stars(new, parsed, value, parser, split=True) if name == "stars" \
                     else plan_types(new, parsed, value, parser, template, types_dir)
-                start = perf_counter()
-                if first is None and not lone:
-                    with cache:
-                        first = shown = render_all(old)
-                timings["outside"] = timings.get("outside", 0.0) + perf_counter() - start
                 edit = set_icons(new, plan, types_dir, rel)
                 start = perf_counter()
-                with cache:
-                    if lone:                            # old and new inside its dirty box only
-                        first = gate_dirty(old, new, [edit], icon=True)
-                    else:
-                        shown = gate_outside(shown, new, edit)      # nothing else changes
+                if left:
+                    with cache:
+                        last = gate_step(old, new, [*edits, edit], last)
                 timings["outside"] = timings.get("outside", 0.0) + perf_counter() - start
             except Refused:
                 raise
@@ -12828,16 +12821,21 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
             raise Refused("unsupported-card", f"{name}: not yet")
     for edit in edits:
         (files if files is not None else {}).update(edit.files)
-    others = [edit for edit in edits if edit.field not in ICON_FIELDS and (edit.layers or edit.removed)]
+    changed = [edit for edit in edits if edit.layers or edit.removed]
+    icon = bool(edits) and edits[len(edits) - 1].field in ICON_FIELDS      # none follows it: gated here
+    rest = edits[len(edits) - 1:] if icon else [edit for edit in changed if edit.field not in ICON_FIELDS]
     start = perf_counter()
-    dirty = bool(others) and not any(edit.field in ICON_FIELDS for edit in edits)   # renders the dirty box only
     kept: dict = {}
-    if dirty:
-        with cache:
-            first = gate_dirty(old, new, others, kept)     # valid inside the regions only (baseline's crop_pair)
-    elif others:
-        with cache:
-            gate_untouched(shown, new, others)
+    if changed or icon:
+        try:
+            with cache:
+                first = gate_dirty(old, new, changed, kept, icon, last, rest)  # valid inside the regions only (crop_pair)
+        except Refused:
+            raise
+        except Exception as error:              # as in the loop above
+            if not icon:
+                raise
+            raise Refused("error", f"{rest[0].field}: {type(error).__name__}: {error}", rest[0].field) from error
     timings["outside"] = timings.get("outside", 0.0) + perf_counter() - start
     after = record_map(new)
     for edit in edits:
@@ -13689,8 +13687,6 @@ __all__ = [
     'gate_fx',
     'gate_fx_colours',
     'gate_idempotence',
-    'gate_outside',
-    'gate_untouched',
     'dirty_box',
     'drawable',
     'gate_reparse',

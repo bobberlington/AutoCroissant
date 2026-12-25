@@ -358,19 +358,27 @@ def test_texts_take_every_picture():
     assert pe._texts(SimpleNamespace(descendants=lambda: [one, two])) == [one, two] and not two.visible
 
 
-def test_gate_outside_refuses_a_change_beyond_the_region(tmp_path):
-    paths = _fixture(tmp_path)
+def test_each_edit_keeps_to_its_own_box(tmp_path):
+    """Stars, then a title: a pixel the stars change in the title's box refuses the stars, one the title changes in the
+    stars' box the title (each judged against the card before it); a lone edit alike."""
+    paths, stray = _fixture(tmp_path), lambda psd, x, y: psd.append(
+        PixelLayer.fromarray(np.asarray(_star()), psd, name="Stray", top=y, left=x))
+    stars, name = pe.Edit("stars", 2, 3, [], [], (950, 0, 1200, 300)), pe.Edit("name", "", "", [], [], (480, 880, 620, 1020))
     old, new = PSDImage.open(paths[0]), PSDImage.open(paths[0])
-    before = pe.render_all(old)
-    new.append(PixelLayer.fromarray(np.asarray(_star()), new, name="Stray", top=900, left=500))
-    with pytest.raises(pe.Refused, match="stars: the card changes") as refused:
-        pe.gate_outside(before, new, pe.Edit("stars", 2, 3, [], [], (950, 0, 1200, 300)))
-    assert refused.value.code == "region" and refused.value.field == "stars"
-    with pytest.raises(pe.Refused) as boxed:        # a lone one, in its dirty box: the same refusal
-        pe.gate_dirty(old, new, [pe.Edit("stars", 2, 3, [], [], (950, 0, 1200, 300))], icon=True)
-    assert boxed.value.refusal == refused.value.refusal
-    after = pe.gate_outside(before, new, pe.Edit("types", [], [], [], [], (480, 880, 620, 1020)))
-    assert (after != before).any() and (after == pe.render_all(new)).all()
+    assert pe.gate_step(old, new, [stars], None)[0] == stars.region
+    stray(new, 500, 900)
+    for gate in (lambda: pe.gate_step(old, new, [stars], None), lambda: pe.gate_dirty(old, new, [stars], icon=True)):
+        with pytest.raises(pe.Refused, match="stars: the card changes") as refused:
+            gate()
+        assert refused.value.code == "region" and refused.value.field == "stars"
+    new = PSDImage.open(paths[0])
+    stray(new, 1000, 100)
+    last = pe.gate_step(old, new, [stars], None)
+    stray(new, 500, 900)
+    pe.gate_dirty(old, new, [stars, name], last=last, rest=[name])
+    stray(new, 1100, 200)
+    with pytest.raises(pe.Refused, match="name: the card changes"):
+        pe.gate_dirty(old, new, [stars, name], last=last, rest=[name])
 
 
 def test_a_new_icon_goes_above_the_clip_chain_and_takes_it(parser, clone, tmp_path):
@@ -1366,3 +1374,13 @@ def test_another_count_keeps_the_texture_on_every_star(clone, parser, tmp_path):
     assert np.abs(pixels(four) - pixels(direct)).max() <= 2
     back = bake((four.psd_path, four.png_path), 2, "back")
     assert _layers_of(back.psd_path) == _layers_of(paths[0])
+
+
+def test_a_mixed_edit_never_draws_the_whole_card(parser, tmp_path, monkeypatch):
+    """Stars with types: the boxes they change (gate_step, gate_dirty), the last render cut for the merge."""
+    monkeypatch.setenv(pe.DIRTY_VERIFY, "0")
+    for name in ("render_all", "render_region"):
+        monkeypatch.setattr(pe, name, lambda *a, **k: pytest.fail("drawn again"))
+    monkeypatch.setattr(pe, "gate_idempotence", lambda *a, **k: 0)
+    baked = _bake(parser, _fixture(tmp_path), {"stars": 3, "types": ["fire", "water"]}, tmp_path, types_dir=_types_dir(tmp_path))[1]
+    assert baked.parity["stars"]["bad_pct"] == baked.parity["types"]["bad_pct"] == 0
