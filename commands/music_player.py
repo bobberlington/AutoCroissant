@@ -3,11 +3,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from discord import VoiceClient, Interaction, FFmpegOpusAudio
 import logging
-from os import listdir, makedirs, sep
+from os import listdir, makedirs, walk
 from os.path import join, isdir
 from pathlib import Path
 from random import shuffle
 from shutil import rmtree
+from threading import Lock
 from typing import Optional
 
 import config
@@ -28,9 +29,10 @@ logging.getLogger('discord.player').setLevel(logging.ERROR)
 # ========================
 MUSIC_BASE_DIR = "music/"
 SKIP_FILES = {".gitignore", ".DS_Store"}
+NO_SONGS = "No valid songs found in folder."
 
 music_queue: deque[str] = deque()
-prev_music: deque[str] = deque(maxlen=1000)
+prev_music: deque[str] = deque(maxlen=1000)             # played or cleared songs; the last is the current one
 
 executor = ThreadPoolExecutor(max_workers=2)
 # yt-dlp reads browser cookies when config.browser_cookies is True
@@ -42,6 +44,7 @@ class MusicState:
     last_channel_id: Optional[int] = None
     loop_song: bool = False
 state = MusicState()
+_play_lock = Lock()                                     # one start at a time: two would each take a song and lose one
 
 
 # ========================
@@ -119,68 +122,55 @@ def after_play(err: Optional[Exception]) -> None:
     queue_command(play_next_song)
 
 
+def _active() -> bool:
+    """A song is playing or paused."""
+    return bool(state.vc) and (state.vc.is_playing() or state.vc.is_paused())
+
+
 def play_next_song() -> None:
+    """Start the looped song, else the next queued one, if the player is idle."""
+    with _play_lock:
+        if not state.vc or _active():
+            return
+        looped = state.loop_song and bool(prev_music)
+        while looped or music_queue:
+            song = prev_music[-1] if looped else music_queue.popleft()
+            if Path(song).is_file():
+                break
+            send_to_last_channel(f"File not found: {song}")
+            looped = state.loop_song = False
+        else:
+            return
+        state.vc.play(FFmpegOpusAudio(source=song, before_options='-nostdin', options='-vn'), after=after_play)
+        if not looped:
+            prev_music.append(song)
+            send_to_last_channel(f"Now playing: **{song}**")
+
+
+def queue_folder_songs(interaction: Interaction, folder: str, play_next: bool = False) -> bool:
     """
-    Play the next song in queue if the player is idle.
-    Handles looping and automatic queue progression.
-    """
-    if not state.vc or state.vc.is_playing() or state.vc.is_paused():
-        return
-
-    # Loop the last song if enabled
-    if state.loop_song and prev_music:
-        def _play_loop():
-            state.vc.play(FFmpegOpusAudio(source=prev_music[len(prev_music) - 1], before_options='-nostdin', options='-vn'), after=after_play)
-        queue_command(_play_loop)
-        return
-
-    if len(music_queue) == 0:
-        return
-
-    # Otherwise, play the next queued song
-    cur_song = music_queue.popleft()
-    if not Path(cur_song).is_file():
-        send_to_last_channel(f"File not found: {cur_song}")
-        queue_command(play_next_song)  # Try next song
-        return
-
-    def _play_next():
-        state.vc.play(FFmpegOpusAudio(source=cur_song, before_options='-nostdin', options='-vn'), after=after_play)
-
-    queue_command(_play_next)
-    send_to_last_channel(f"Now playing: **{cur_song}**")
-    prev_music.append(cur_song)
-
-
-def queue_folder_songs(interaction: Interaction, folder: str, play_next: bool = False) -> None:
-    """
-    Queue all valid songs in a folder.
+    Queue a folder's songs, not its subfolders'.
 
     Args:
         interaction: Discord interaction
         folder: Path to folder containing songs
         play_next: If True, add songs to front of queue
+
+    Returns:
+        False when the folder has no songs
     """
-    if not folder.endswith(sep):
-        folder += sep
-    if not isdir(folder):
-        queue_message(interaction, "Folder not found.")
-        return
-
-    songs = []
-    for s in sorted(listdir(folder)):
-        if s in SKIP_FILES:
-            continue
-        songs.append(s)
-        (music_queue.appendleft if play_next else music_queue.append)(join(folder, s))
-
-    # Send all queued songs at once
-    if songs:
-        queue_msg = "\n".join(songs)
-        for part in split_long_message(queue_msg):
-            queue_message(interaction, f"Queued songs:\n```{part}```")
+    songs = [s for s in sorted(listdir(folder)) if s not in SKIP_FILES and not isdir(join(folder, s))]
+    if not songs:
+        return False
+    paths = [join(folder, s) for s in songs]
+    if play_next:
+        music_queue.extendleft(reversed(paths))
     else:
-        queue_message(interaction, "No valid songs found in folder.")
+        music_queue.extend(paths)
+    queue_command(play_next_song)
+    for part in split_long_message("\n".join(songs)):
+        queue_message(interaction, f"Queued songs:\n```\n{part}```")   # a name on the fence's line is hidden
+    return True
 
 
 # ========================
@@ -201,22 +191,17 @@ def list_all_music(interaction: Interaction) -> None:
     """List all songs recursively."""
     all_music = recursively_traverse(MUSIC_BASE_DIR)
     for part in split_long_message(all_music):
-        queue_message(interaction, f"```{part}```")
+        queue_message(interaction, f"```\n{part}```")
 
 
 def play_all(interaction: Interaction) -> None:
-    """Queue all songs recursively from MUSIC_BASE_DIR using queue_folder_songs."""
-    def _recurse(folder: str) -> None:
-        # Queue songs in the current folder
-        queue_folder_songs(interaction, folder)
-
-        # Recurse into subfolders
-        for item in sorted(listdir(folder)):
-            path = join(folder, item)
-            if isdir(path):
-                _recurse(path)
-
-    _recurse(MUSIC_BASE_DIR)
+    """Queue all songs under MUSIC_BASE_DIR, folder by folder."""
+    found = False
+    for folder, subfolders, _ in walk(MUSIC_BASE_DIR):
+        subfolders.sort()
+        found = queue_folder_songs(interaction, folder) or found
+    if not found:
+        queue_message(interaction, NO_SONGS)
 
 
 def play_music(interaction: Interaction, song: str, play_next: bool = False) -> None:
@@ -226,14 +211,17 @@ def play_music(interaction: Interaction, song: str, play_next: bool = False) -> 
 
     Args:
         interaction: Discord interaction
-        song: URL, file path, or folder path
+        song: URL, or a file or folder: a path, or its name under MUSIC_BASE_DIR as /list shows it
         play_next: If True, add to front of queue
     """
-    path = Path(song)
+    path = Path(MUSIC_BASE_DIR) / song
+    if not path.exists():
+        path = Path(song)
 
     # --- Handle Local Folder ---
     if path.is_dir():
-        queue_folder_songs(interaction, str(path), play_next)
+        if not queue_folder_songs(interaction, str(path), play_next):
+            queue_message(interaction, NO_SONGS)
         return
 
     # --- Handle Local File ---
@@ -297,6 +285,7 @@ def replay(interaction: Interaction, rep_index: int = 0) -> None:
             rep_index = prev_music_len - 1
         queue_message(interaction, f"Replaying song: {prev_music[-1 - rep_index]}")
         music_queue.appendleft(prev_music[-1 - rep_index])
+        queue_command(play_next_song)
     else:
         queue_message(interaction, "No previously played songs.")
 
@@ -305,12 +294,12 @@ def replay_all(interaction: Interaction) -> None:
     """Replay all previously played songs."""
     if len(prev_music) > 0:
         queue_message(interaction, "Replaying all songs.")
-        # Remove duplicates while preserving order
-        unique_prev = deque(dict.fromkeys(prev_music))
-        music_queue.extend(unique_prev)
+        music_queue.extend(dict.fromkeys(prev_music))   # no duplicates, in order
+        current = prev_music[-1] if _active() else None
         prev_music.clear()
-        if music_queue:
-            prev_music.append(music_queue[len(music_queue) - 1])
+        if current:
+            prev_music.append(current)
+        queue_command(play_next_song)
     else:
         queue_message(interaction, "No previously played songs.")
 
@@ -323,7 +312,7 @@ def shuffle_music(interaction: Interaction) -> None:
 
 def skip(interaction: Interaction) -> None:
     """Skip the current song."""
-    if state.vc and (state.vc.is_playing() or state.vc.is_paused()):
+    if _active():
         queue_message(interaction, f"Skipping song: {prev_music[len(prev_music) - 1] if prev_music else 'unknown'}")
         state.vc.stop()
     else:
@@ -332,7 +321,7 @@ def skip(interaction: Interaction) -> None:
 
 def loop(interaction: Interaction) -> None:
     """Toggle looping of the current song."""
-    if state.vc and (state.vc.is_playing() or state.vc.is_paused()):
+    if _active():
         state.loop_song = not state.loop_song
         if state.loop_song:
             queue_message(interaction, "Looping song.")
@@ -344,13 +333,13 @@ def loop(interaction: Interaction) -> None:
 
 def pause(interaction: Interaction) -> None:
     """Pause or resume playback."""
-    if state.vc and state.vc.is_playing():
-        if not state.vc.is_paused():
-            queue_message(interaction, f"Paused song: {prev_music[len(prev_music) - 1] if prev_music else 'unknown'}")
-            state.vc.pause()
-        else:
+    if _active():
+        if state.vc.is_paused():                        # is_playing() is False while paused
             queue_message(interaction, f"Unpaused song: {prev_music[len(prev_music) - 1] if prev_music else 'unknown'}")
             state.vc.resume()
+        else:
+            queue_message(interaction, f"Paused song: {prev_music[len(prev_music) - 1] if prev_music else 'unknown'}")
+            state.vc.pause()
     else:
         queue_message(interaction, "Not currently playing a song.")
 
@@ -377,11 +366,17 @@ def print_prev_queue(interaction: Interaction) -> None:
     queue_message(interaction, f"{queue_msg}```")
 
 
+def _set_queue_aside() -> None:
+    """Empty the queue into the played list, before the current song: /replay_all brings it back."""
+    current = [prev_music.pop()] if prev_music else []
+    prev_music.extend([*music_queue, *current])
+    music_queue.clear()
+
+
 def clear_queue(interaction: Interaction) -> None:
     """Clear the current queue."""
     queue_message(interaction, "Cleared queue")
-    prev_music.extend(music_queue)
-    music_queue.clear()
+    _set_queue_aside()
 
 
 def stop(interaction: Interaction) -> None:
@@ -389,8 +384,8 @@ def stop(interaction: Interaction) -> None:
     if state.vc:
         prev_song = prev_music[len(prev_music) - 1] if prev_music else ""
         queue_message(interaction, f"Clearing queue and stopping song: {prev_song}")
-        prev_music.extend(music_queue)
-        music_queue.clear()
+        _set_queue_aside()
+        state.loop_song = False                         # else the stopped song starts again
         state.vc.stop()
     else:
         queue_message(interaction, "Not currently in a voice channel.")
