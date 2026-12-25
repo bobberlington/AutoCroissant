@@ -11,7 +11,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from discord import File, Forbidden, HTTPException, Object
+from discord import File, Forbidden, HTTPException, NotFound, Object
 from requests.exceptions import ChunkedEncodingError, ConnectionError as RequestsConnectionError
 
 import main
@@ -84,6 +84,12 @@ class Channel:
 def channels(monkeypatch):
     found = {}
     monkeypatch.setattr(main.client, "get_channel", lambda cid: found.get(cid))
+
+    async def fetch(cid):                               # an archived thread: Discord has it, the cache doesn't
+        if ("archived", cid) not in found:
+            raise _http(404, NotFound)
+        return found["archived", cid]
+    monkeypatch.setattr(main.client, "fetch_channel", fetch)
     main._lanes.clear()
     main._lane_tasks.clear()
     main._sending[0] = True                             # a stopped dispatch loop leaves it False
@@ -104,9 +110,12 @@ def _drain():
 def test_missing_channel_is_logged_and_the_loop_goes_on(channels, capsys):
     channels[2] = Channel()
     utils.queue_message(utils.make_simple_fake_interaction(1), "to a deleted channel")
+    channels["archived", 3] = Channel()
     utils.queue_message(utils.make_simple_fake_interaction(2), "next")
+    utils.queue_message(utils.make_simple_fake_interaction(3), "to an archived thread")
     _drain()
     assert [m["content"] for m in channels[2].sent] == ["next"]
+    assert [m["content"] for m in channels["archived", 3].sent] == ["to an archived thread"]
     assert "channel 1 not found" in capsys.readouterr().out
 
 

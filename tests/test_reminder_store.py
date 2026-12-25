@@ -1,8 +1,10 @@
 """Reminders (analytics.py): reminder.json read back as written, the on/off flag, the /reminders panel's navigation."""
+import asyncio
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
@@ -110,6 +112,28 @@ def test_disabled_skips_and_resumes():
     assert not utils.dispatch_queue                                    # neither is due
 
 
+def test_an_archived_thread_still_gets_its_reminder(monkeypatch):
+    """discord.py's cache drops archived threads: Discord is asked before a channel counts as gone."""
+    loop = asyncio.new_event_loop()
+    Thread(target=loop.run_forever, daemon=True).start()
+    asked = []
+
+    async def fetch(channel_id):
+        asked.append(channel_id)
+        if channel_id != CHANNEL:
+            raise LookupError("Unknown Channel")
+    monkeypatch.setattr(an, "_client", SimpleNamespace(is_ready=lambda: True, get_channel=lambda c: None, loop=loop,
+                                                       fetch_channel=fetch))
+    now = datetime.now(TIMEZONE)
+    once = {"id": "aaaa0001", "channel_id": CHANNEL, "msg": "hi", "when": now, "frequency": None, "command": None,
+            "enabled": True, "creator_id": OTHER, "creator_name": "other", "v": an.REMINDER_VERSION, "problem": None}
+    gone = dict(once, id="aaaa0002", channel_id=99)
+    an.init_reminder()
+    an.reminders[GUILD] = [once, gone]
+    an.check_reminder()
+    loop.call_soon_threadsafe(loop.stop)
+    assert asked == [CHANNEL, 99] and [kw["content"] for _, kw in utils.dispatch_queue] == ["hi"]
+    assert an.reminders[GUILD] == [gone] and gone["when"] >= now + an.CHANNEL_RETRY
 
 
 def test_backup_commits_once_after_saves(monkeypatch, tmp_path):

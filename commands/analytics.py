@@ -1,3 +1,4 @@
+from asyncio import run_coroutine_threadsafe
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from discord import AllowedMentions, Interaction
@@ -35,6 +36,7 @@ ZONE_LABEL = "Pacific time"
 RUN_AS_CREATOR = True                       # a reminder's command runs with its creator's permissions
 ALLOW_POSITIONAL = True                     # commands may give values by position before name:value options
 CHANNEL_RETRY = timedelta(hours=1)          # a one-shot whose channel is gone waits this long and tries again
+CHANNEL_WAIT = 10                           # s: asking Discord about a channel that is not in the cache
 
 
 def is_admin(interaction) -> bool:
@@ -849,14 +851,15 @@ def _off_message():
 # Scheduler
 # ========================
 def _channel_missing(channel_id):
-    """True when the bot is connected but can't see the channel (deleted, or access lost)."""
+    """True when the bot is connected but can't see the channel (deleted, or access lost). Never on the event loop."""
     client = _client
-    if client is None:
+    if client is None or not client.is_ready() or client.get_channel(channel_id) is not None:
         return False
-    try:
-        return client.is_ready() and client.get_channel(channel_id) is None
-    except Exception:
+    try:                                                # an archived thread leaves the cache
+        run_coroutine_threadsafe(client.fetch_channel(channel_id), client.loop).result(CHANNEL_WAIT)
         return False
+    except Exception:                                   # gone, no access, or Discord can't say
+        return True
 
 
 def _reminder_interaction(reminder, guild_id):
