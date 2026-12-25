@@ -43,7 +43,7 @@ def _parse(psd_parser, clone, rel: str, blob: str) -> dict:
 
 @pytest.mark.parametrize("folder", FOLDERS)
 def test_corpus(clone, psd_parser, folder):
-    cards = {key: want for key, want in EXPECTED.items() if key.startswith(folder + "/")}
+    cards = {key: want for key, want in EXPECTED.items() if key.split("/")[0] == folder}
     blobs = {key.split("#")[0]: want["blob"] for key, want in cards.items()}
     changed = []
     for rel, blob in sorted(blobs.items()):
