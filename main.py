@@ -244,7 +244,7 @@ async def slash_update(interaction: Interaction, force_reset: Optional[bool] = F
         await interaction.response.send_message("You do not have permission.")
         return
     await interaction.response.send_message("Doing a complete update of the bot!")
-    await update_bot(interaction, force_reset, _stop_loops)
+    await update_bot(interaction, force_reset)          # the loops run on: a failed pull leaves the bot answering
 
 
 ####################

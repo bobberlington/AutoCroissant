@@ -652,12 +652,17 @@ def request_run(interaction, full: bool, names: list) -> Optional[dict]:
 
 
 def _psd_card(text: str) -> tuple:
-    """(the card whose PSD the build reads for text: a file name, printed title, alias or old name, as /query, else
-    None; /query's guess)."""
-    from commands.query_card import _stats_name, card_repo      # lazy: query_card imports the card modules
+    """(the card whose PSD the build reads for text: a file name (a PSD with no data yet too), printed title, alias or old
+    name, as /query, else None; /query's guess)."""
+    from commands.query_card import NOT_CARDS, _stats_name, card_repo      # lazy: query_card imports the card modules
     stats, wanted = stats_db.stats, CardAuthors.key(text)
     name = next((n for n in stats if CardAuthors.key(n) == wanted), None)
     if name is None:
+        paths = (item.get("path", "") for item in (card_repo._tree or {}).get("tree", []))
+        unread = next((card_name(p) for p in paths if p.endswith(".psd") and not p.startswith(NOT_CARDS)
+                       and CardAuthors.key(card_name(p)) == wanted), None)
+        if unread:
+            return (unread, None)
         key, how, _ = card_repo.lookup(text)
         found = _stats_name(card_name(card_repo.git_files.get(key) or "")) if key else None
         if how not in ("exact", "renamed") or found not in stats:

@@ -179,7 +179,7 @@ Normally a fast-forward: nothing in the bot's clone commits (the reminder backup
 ### /update — pull, restart (main.py -> update_bot.py)
 
 Sequence: "Doing a complete update of the bot!" -> "Pulling latest changes from remote!" ->
-git_pull -> "Restarting bot!" -> the five loops stop -> `restart_bot()` (process replaced; per-guild sync runs on the way back up). The jetson's
+git_pull -> "Restarting bot!" -> `restart_bot()` (process replaced; per-guild sync runs on the way back up). The jetson's
 deploy is the jetson-deploy skill (pull, requirements-bot.txt, restart): /update installs no package.
 
 `force_reset:True` replaces the pull with `git fetch` + `git reset --hard origin/main`

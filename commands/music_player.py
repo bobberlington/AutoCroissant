@@ -44,7 +44,7 @@ class MusicState:
     last_channel_id: Optional[int] = None
     loop_song: bool = False
 state = MusicState()
-_play_lock = Lock()                                     # one start at a time: two would each take a song and lose one
+_play_lock = Lock()                                     # a start or a change of both lists: two starts at once lose a song
 
 
 # ========================
@@ -294,11 +294,11 @@ def replay_all(interaction: Interaction) -> None:
     """Replay all previously played songs."""
     if len(prev_music) > 0:
         queue_message(interaction, "Replaying all songs.")
-        music_queue.extend(dict.fromkeys(prev_music))   # no duplicates, in order
-        current = prev_music[-1] if _active() else None
-        prev_music.clear()
-        if current:
-            prev_music.append(current)
+        with _play_lock:
+            music_queue.extend(dict.fromkeys(prev_music))   # no duplicates, in order
+            current = [prev_music[-1]] if _active() and prev_music else []
+            prev_music.clear()
+            prev_music.extend(current)
         queue_command(play_next_song)
     else:
         queue_message(interaction, "No previously played songs.")
@@ -368,9 +368,10 @@ def print_prev_queue(interaction: Interaction) -> None:
 
 def _set_queue_aside() -> None:
     """Empty the queue into the played list, before the current song: /replay_all brings it back."""
-    current = [prev_music.pop()] if prev_music else []
-    prev_music.extend([*music_queue, *current])
-    music_queue.clear()
+    with _play_lock:
+        current = [prev_music.pop()] if prev_music else []
+        prev_music.extend([*music_queue, *current])
+        music_queue.clear()
 
 
 def clear_queue(interaction: Interaction) -> None:

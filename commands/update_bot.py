@@ -113,14 +113,13 @@ async def git_reset_hard(interaction: Interaction):
         raise
 
 
-async def update_bot(interaction: Interaction, force_reset: bool = False, before_restart=None):
+async def update_bot(interaction: Interaction, force_reset: bool = False):
     """
     Update the bot by pulling the latest code.
 
     Args:
         interaction: Discord interaction
         force_reset: If True, does a hard reset instead of trying to merge
-        before_restart: Called right before the restart (main stops its loops), never when the pull failed
     """
     try:
         if force_reset:
@@ -131,8 +130,6 @@ async def update_bot(interaction: Interaction, force_reset: bool = False, before
             await git_pull(interaction)
 
         await interaction.followup.send("Restarting bot!")
-        if before_restart:
-            before_restart()
         restart_bot()
 
     except Exception as e:

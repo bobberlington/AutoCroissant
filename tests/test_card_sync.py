@@ -411,6 +411,8 @@ def test_cards_are_named_as_query_names_them(github, tmp_path, monkeypatch):
     monkeypatch.setattr(card_repo, "card_keys", ["clot_black.png", "black_clot.png"])
     assert cs.named_cards("Black Clot, the evil,  cursed idol, a_snack2, Clot Black, Clot Blak") == (
         ["Clot Black", "The Evil, Cursed Idol", "A Snack"], ["No card is named 'Clot Blak' (closest: Clot Black)."])
+    monkeypatch.setattr(card_repo, "_tree", {"tree": [{"path": "Items/Never_Parsed.psd"}, {"path": "MDW/Old.psd"}]})
+    assert cs.named_cards("never parsed, Old")[0] == ["Never Parsed"]      # its first parse failed: no data yet
     assert cs.update(ME, cards="Nothing Here") == [] and github.posts == []
     assert _said() == ["No card is named 'Nothing Here'."]
 
@@ -501,6 +503,7 @@ def _send_log():
 
 
 def test_update_pulls_then_restarts(monkeypatch):
+    import main
     import commands.update_bot as ub
     done = []
 
@@ -509,15 +512,19 @@ def test_update_pulls_then_restarts(monkeypatch):
     monkeypatch.setattr(ub, "git_pull", pull)
     monkeypatch.setattr(ub, "restart_bot", lambda: done.append("restart"))
     sent, interaction = _send_log()
-    asyncio.run(ub.update_bot(interaction, False, lambda: done.append("stop loops")))
-    assert done == ["pull", "stop loops", "restart"] and not any("push" in s.lower() for s in sent)
+    asyncio.run(ub.update_bot(interaction))
+    assert done == ["pull", "restart"] and not any("push" in s.lower() for s in sent)
 
     async def fail(interaction):
         raise OSError("no network")
     monkeypatch.setattr(ub, "git_reset_hard", fail)
+    stopped = []
+    monkeypatch.setattr(main, "_stop_loops", lambda: stopped.append(1))
+    monkeypatch.setattr(main, "lacks_admin", lambda interaction: False)
+    interaction.response = SimpleNamespace(send_message=interaction.followup.send)
     with pytest.raises(OSError):
-        asyncio.run(ub.update_bot(interaction, True, lambda: done.append("stop loops")))
-    assert len(done) == 3 and sent[-1] == "Bot was NOT restarted due to errors."   # the loops still run
+        asyncio.run(main.slash_update.callback(interaction, True))
+    assert len(done) == 2 and not stopped and sent[-1] == "Bot was NOT restarted due to errors."   # it still answers
 
 
 def test_pull_conflict_takes_theirs(monkeypatch):
