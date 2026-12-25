@@ -30,7 +30,7 @@ Found on the way and fixed:
 ## Shipped
 
 AC 4660bb34, TC 792aaf85, jetson 4660bb34 (02:17: 42 commands, 780 cards; the card list went from 2,009 saved entries to
-2,035). Suite: 1168 passed (1352 less the timeline tests), in 8 file groups at `-n 2`. Reviews before the push: two on API
+2,035); then items 27 and 28 as AC 8b1d2427 (card tooling: no deploy; 1170 passed). Suite: 1168 passed (1352 less the timeline tests), in 8 file groups at `-n 2`. Reviews before the push: two on API
 credits (one blocker, in the guards, fixed), then the credits ran out and an Opus agent read the bake (its blocker was
 disproved on the live data: `db/verdicts.json` holds 10 cards' sizes; two small fixes made).
 

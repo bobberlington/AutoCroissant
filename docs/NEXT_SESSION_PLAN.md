@@ -160,7 +160,7 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
   ESBUILD=~/Documents/Tools/wt/scratch/esbuild/node_modules/.bin/esbuild ~/.venvs/ac-py314-fork/bin/python -m pytest
   -n 3 -q -p no:cacheprovider tests`, never with GIT_NO_LAZY_FETCH exported. `AC_SITE_SRC`: a sparse TC tree at or
   after TC main (`.github site TTS/Global.lua TTS/checks Global.xml decks.json`; without `TTS/checks` the run stops,
-  conftest `SITE_NEEDS`). 1168 passed on 12-25 (TC 792aaf85). Since the
+  conftest `SITE_NEEDS`). 1170 passed on 12-25 (TC 792aaf85). Since the
   12-09 re-clone, a failing test names only its first missing blob, so list a test's blobs up front (`git cat-file --batch-check`) and
   fetch them in one batch; hold a multi-GB fetch while the owner games. If the corpus pin's PSDs are gone, re-pin it to a
   rev the clone has (`make_goldens.py --corpus <rev>`, parser unchanged since a green run) instead of fetching. Flaky under heavy
@@ -252,7 +252,7 @@ Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-u
 
 ## State (2026-12-02, final; checkouts as of 12-25)
 
-- 12-25: AutoCroissant main 4660bb34 + the report; TTSCardMaker main 792aaf85 (search); jetson 4660bb34.
+- 12-25: AutoCroissant main 8b1d2427 + the report; TTSCardMaker main 792aaf85 (search); jetson 4660bb34.
 - 12-24: AutoCroissant main = this plan's commit; TTSCardMaker unchanged since 12-09 on every branch, its clone in 2 packs
   (~12.6 GiB `.git`); jetson still 5553f8da (nothing bot-loaded changed).
 - 12-09: TTSCardMaker main e5259412 (Card sync's commits since 00bf65da); data 7920e45e, plates 4437e491, previews
