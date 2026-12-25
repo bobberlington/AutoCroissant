@@ -103,7 +103,7 @@ and 2026-10-23 (the font and card-data lines shifted the rest again) and 2026-11
 | `type_emojis.json`, `.tmp` | 20-21 (added 2026-10-20) | Per-machine map of bot application id -> {type emoji name -> icon blob it was made from} (commands/type_emojis.py); if deleted, startup adopts the existing emojis as current (an icon edited meanwhile then needs `/sync_emojis refresh:True`) |
 | `card_data/` | 23 (2026-10-22) | The bot's copy of the Card sync data (the data branch's `db/`; commands/card_sync.py) |
 | `card_tree.json`, `.tmp` | 27-28 (2026-10-25) | The card repo's last tree and its ETag, the card list at startup (commands/query_card.py) |
-| `.claude/settings.local.json` | 34 (added 2026-10-19) | Personal Claude Code settings; the shared `.claude/skills/` library IS committed |
+| `.claude/settings.local.json` | 34 (added 2026-10-19) | Personal Claude Code settings; the shared `.claude/skills/`, `agents/` and `credits-roles/` ARE committed |
 | `music/` | 31 | yt-dlp downloads; bulky, regenerable (dir kept by the tracked `music/.gitignore` stub — no `.gitkeep` exists despite the `!music/.gitkeep` exception) |
 | `*.log`, `logs/`, `*.csv`, `*.txt` | 48-51 (`requirements-dev.txt`, `requirements-cards.txt` and `requirements-bot.txt` re-included at 52-54) | Logs and the /export_cards //export_rulebook exports (`stats.csv`, `stats.txt`, `rules.txt`) land in the repo root; the globs keep them out |
 

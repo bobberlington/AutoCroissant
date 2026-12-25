@@ -38,5 +38,7 @@ Start a session at `docs/NEXT_SESSION_PLAN.md`. Everything here is prose; proced
 
 - `.claude/skills/` (17 skills): how the bot works, operations, debugging, change control, the card data, the game rules,
   TTSCardMaker. Start with `autocroissant-architecture-contract`; `autocroissant-docs-and-style` owns the skill conventions.
+- `.claude/agents/`: `ac-scout` (read-only search) and `ac-worker` (one lane of work). They don't load CLAUDE.md, so a new
+  safety rule goes in their bodies too.
 - `tests/`: the offline suite (parser goldens in `tests/goldens/`); `~/.venvs/ac-py314-fork/bin/python -m pytest -n auto -q tests`
   (the fork venv: on stock psd-tools the bake tests skip).
