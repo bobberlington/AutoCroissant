@@ -300,19 +300,32 @@ def commit_before(repository: str, path: str, end: float, present: bool = False)
         return None
     for i in range(0, len(rows) - 1, 2):
         if float(rows[i]) < end:
-            if _has(rows[i + 1], path):                 # not the commit that deleted it
+            if blob_at(rows[i + 1], path):              # not the commit that deleted it
                 return (rows[i + 1], float(rows[i]), i > 0)
             if present:                                 # deleted: missing that day
                 return None
     return None
 
 
-def _has(commit: str, path: str) -> bool:
-    """Whether path is in commit's tree (ls-tree: no blob read)."""
+def blob_at(commit: str, path: str) -> str:
+    """path's blob sha in commit's tree, "" when it is not there (ls-tree: no blob read)."""
     try:
-        return bool(_git("ls-tree", "-z", commit, "--", path, GIT_NO_LAZY_FETCH="1").strip("\0"))
+        return _git("ls-tree", "-z", commit, "--", path, GIT_NO_LAZY_FETCH="1").split("\t")[0].split(" ")[-1]
     except (OSError, SubprocessError):
-        return False
+        return ""
+
+
+def renamed_from(repository: str, path: str) -> Optional[str]:
+    """The path a file had until the commit that first put it at path unchanged (an exact rename: no blob read), or None."""
+    if repository != REPOSITORY or not isdir(expanduser(HISTORY_CLONE)):
+        return None
+    try:
+        commits = _git("rev-list", CARD_BRANCH, "--", path, GIT_NO_LAZY_FETCH="1").split()
+        moved = _git("diff-tree", "-r", "-M100%", "--diff-filter=R", "--name-status", "--no-commit-id", "-z",
+                     commits[-1], GIT_NO_LAZY_FETCH="1").split("\0") if commits else []      # R100, old, new, ...
+    except (OSError, SubprocessError):
+        return None
+    return next((old for old, new in zip(moved[1::3], moved[2::3]) if new == path), None)
 
 
 # ========================
@@ -322,10 +335,12 @@ __all__ = [
     'BATCH_MODE',
     'batch_env',
     'batch_overrides',
+    'blob_at',
     'commit_before',
     'pinned_ref',
     'raw_url',
     'raw_url_at',
     'refresh',
+    'renamed_from',
     'ssh_command',
 ]

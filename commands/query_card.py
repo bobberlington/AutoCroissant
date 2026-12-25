@@ -26,7 +26,7 @@ from commands.card_db import write_text
 from commands.card_history import start as version_start
 from commands.card_models import item_types, picture_only, site_cards, stats_db, straight
 from commands.github_api import blob_text, fetch_tree
-from commands.repo_history import commit_before, pinned_ref, raw_url, raw_url_at
+from commands.repo_history import blob_at, commit_before, pinned_ref, raw_url, raw_url_at, renamed_from
 from commands.rulebook import label as chapter_label
 from commands.type_emojis import TOKEN_PATTERN, render_type_tokens
 from commands.utils import BREAK_LEN, queue_file as _queue_file, queue_message as _queue_message
@@ -358,9 +358,9 @@ class CardRepository:
         self._lowered: tuple = (None, [])                # (cards_dff, [(label, length, matcher)]) for the fuzzy step
         self._fuzzy_lock = Lock()                        # the matchers are shared: one search at a time
         self._indexes: tuple = ()                        # closest()'s _NameIndex for the last two key lists
-        self._hay: tuple = (None, "", None, [], [], None, [], None, None)   # (cards_dff, Card Edits.json sha, haystack,
+        self._hay: tuple = (None, "", None, [], [], None, [], None, None, None)   # (cards_dff, Card Edits.json sha, haystack,
         # squashed names, series and subseries names; pictures' names haystack, their squashed names, pictures_dff;
-        # the haystack with abilities as printed only)
+        # the haystack with abilities as printed only; with names only)
         self._types: tuple = (None, {})                  # (cards_dff, its types by squashed name) for _type_names
         self._spell: tuple = (None, Counter(), None, Counter())   # (haystack, its words; rulebook_dff, its words)
 
@@ -520,7 +520,7 @@ class CardRepository:
     def _add_file_to_registry(self, path: str) -> None:
         """Add a file path to the registry, handling duplicates; a name with spaces also under underscores (aliases,
         titles and the Card Edits.json lookups build underscore keys)."""
-        png_filename = path[path.rindex("/") + 1:].lower()
+        png_filename = basename(path).lower()
         if png_filename in self._spaced and self._spaced[png_filename] == self.git_files.get(png_filename):
             del self.git_files[png_filename]            # a file of that name: no longer a space-named one's lookup
             self._spaced.pop(png_filename, None)
@@ -556,8 +556,7 @@ class CardRepository:
     @staticmethod
     def _get_prefixed_name(path: str, filename: str) -> str:
         """Get filename prefixed with top-level folder."""
-        folder = path[:path.index('/')]
-        return f"{folder}/{filename}".lower()
+        return f"{path.partition('/')[0]}/{filename}".lower()
 
     def _parse_stat_query(self, ability: str) -> Optional[DataFrame]:
         """
@@ -1912,7 +1911,7 @@ def _before_versions(interaction: Interaction, head: str, key: Optional[str], fi
 def _image_at(png: Optional[str], end: float, read: float) -> tuple:
     """
     The current card's image as of end (a carried start reaches back before today's PNG): the newest commit of its PNG
-    before end, from the history clone (repo_history.commit_before).
+    before end, from the history clone (repo_history.commit_before), under the name it had that day.
 
     Args:
         png: The card's PNG path
@@ -1922,13 +1921,15 @@ def _image_at(png: Optional[str], end: float, read: float) -> tuple:
     Returns:
         (raw url, or None for today's image; a line saying which image it is, or "" when it is today's and that day's)
     """
-    found = commit_before(card_repo.repository, png, end) if png else None
+    path, found = png, None
+    while path and (found := commit_before(card_repo.repository, path, end)) is None:
+        path = renamed_from(card_repo.repository, path)
     if found is None:
         return (None, "Image: today's (that day's is not known)." if end <= (read or 0.0) else "")
     sha, at, later = found
-    if not later:
+    if not later or path != png and blob_at(sha, path) == card_repo.blobs.get(png):   # only renamed since
         return (None, "")
-    return (raw_url_at(card_repo.repository, png, sha), f"Image: as of {_day(at)} (it has changed since).")
+    return (raw_url_at(card_repo.repository, path, sha), f"Image: as of {_day(at)} (it has changed since).")
 
 
 def search_link(route: str, text: str) -> str:

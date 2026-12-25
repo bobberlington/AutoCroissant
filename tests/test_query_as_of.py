@@ -311,6 +311,21 @@ def test_the_image_of_that_day(db, tmp_path, monkeypatch):
     assert rh.commit_before(qc.card_repo.repository, f"{BETHANY}.png", _at(2026, 10, 23))[0] == second
 
 
+def test_the_image_of_that_day_under_its_old_name(db, tmp_path, monkeypatch):
+    """White Defender (11-13): its files renamed inside its current version; the picture of that day is the old path's."""
+    from urllib.parse import quote
+    current = cm.stats_db.stats["Tainted Bethany"]
+    current.version = {"from": _at(2026, 2, 7, 21, 0), "from_commit": None, "cause": "legacy", "legacy": False}
+    old, now = f"{BETHANY}.png".replace("d_B", "d B"), f"{BETHANY}.png"
+    shas = _clone(tmp_path, monkeypatch, [(_at(2026, 1, 30), {old: b"1"}), (_at(2026, 10, 1), {old: b"2"}),
+                                          (_at(2026, 10, 10), {old: None, now: b"2"})])
+    sent = _ask("Tainted Bethany", "2026-06-01")
+    assert sent[0]["content"].endswith("Image: as of 2026-01-30 (it has changed since).")
+    assert sent[1]["embed"].image.url == f"https://raw.githubusercontent.com/{qc.card_repo.repository}/{shas[0]}/{quote(old)}"
+    monkeypatch.setitem(qc.card_repo.blobs, now, "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4")   # git's blob of b"2"
+    assert "Image:" not in _ask("Tainted Bethany", "2026-10-05")[0]["content"]   # only renamed since
+
+
 def test_a_day_before_its_versions_posts_that_days_picture(db, tmp_path, monkeypatch):
     """Halo's PNG was in the repo before its oldest stored version: that day's PNG (pinned) and its Card page, not just
     'no stored version' (11-19); after a case-only rename (11-11's name batch), the PNG beside its oldest version."""

@@ -295,7 +295,8 @@ class Reply:
         pass
 
 
-TREE = {"tree": [{"path": "Items/Red_Bloon.png", "sha": "r1"}, {"path": "Types/Fire.png", "sha": "f1"}]}
+TREE = {"tree": [{"path": "Items/Red_Bloon.png", "sha": "r1"}, {"path": "Types/Fire.png", "sha": "f1"},
+                 {"path": "pacman.png", "sha": "p1"}]}                  # in no folder (11-26): the list still loads
 
 
 @pytest.fixture
@@ -334,12 +335,13 @@ def test_populate_files_keeps_the_last_good_tree(github, capsys):
     for failure in POPULATE_FILES_KEEPS_THE_LAST_GOOD_TREE_CASES:
         repo = qc.CardRepository()
         github.replies[:] = [Reply(200, TREE, etag='"e1"')]
-        assert repo.populate_files() == 200 and repo.git_files == {"red_bloon.png": "Items/Red_Bloon.png", "fire.png": "Types/Fire.png"}
+        assert repo.populate_files() == 200 and repo.git_files == {
+            "red_bloon.png": "Items/Red_Bloon.png", "fire.png": "Types/Fire.png", "pacman.png": "pacman.png"}
         before = dict(repo.git_files)
         github.replies[:] = list(failure)
         assert repo.populate_files() != 200
         assert repo.git_files == before and repo._tree is TREE and repo._tree_etag == '"e1"'
-        assert "keeping the last good list (2 entries)" in capsys.readouterr().out
+        assert "keeping the last good list (3 entries)" in capsys.readouterr().out
         github.replies[:] = [Reply(304)]
         assert repo.populate_files() == 200 and repo.git_files == before
 
