@@ -1347,3 +1347,22 @@ def test_another_count_after_a_shrink_starts_from_the_makers(clone, parser, tmp_
     five = bake((four.psd_path, four.png_path), 5, "five")
     memo = pe.icon_memo(PSDImage.open(five.psd_path), "stars")
     assert (memo["count"], memo["now"], memo["from"]["blob"]) == (2, 5, sha) and "65%" in five.icons["stars"]
+
+
+def test_another_count_keeps_the_texture_on_every_star(clone, parser, tmp_path):
+    """Paint Warrior 2 -> 3 -> 4: the 3's paint is its own copies, so its paint layer no longer covered every star and
+    the 4th printed bare. The 4 is laid out from the maker's two, as 2 -> 4 is; -> 2 again is the maker's card."""
+    rel = "Auxiliary/Minions/Paint_Warrior.psd"
+    paths = _clone_card(clone, rel, tmp_path)
+    pixels = lambda baked: np.asarray(Image.open(baked.png_path).convert("RGB"), np.int16)
+
+    def bake(at, value, name):
+        (tmp_path / name).mkdir()
+        return _bake(parser, at, {"stars": value}, tmp_path / name, rel)[1]
+    three, direct = bake(paths, 3, "three"), bake(paths, 4, "direct")
+    four = bake((three.psd_path, three.png_path), 4, "four")
+    assert four.icons["stars"].startswith("from the card maker's 2: ") and not four.fx_notes
+    assert [one[1:] for one in _layers_of(four.psd_path)] == [one[1:] for one in _layers_of(direct.psd_path)]
+    assert np.abs(pixels(four) - pixels(direct)).max() <= 2
+    back = bake((four.psd_path, four.png_path), 2, "back")
+    assert _layers_of(back.psd_path) == _layers_of(paths[0])

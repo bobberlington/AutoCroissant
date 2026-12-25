@@ -9026,10 +9026,11 @@ def memo_after(psd: PSDImage, plan: IconPlan, blob: str = "") -> Optional[dict]:
     """
     if plan.before is not None:
         first = plan.before.memo
+        start = first.get("from") or {"blob": blob, "moved": first["moved"]}    # else the PSD this edit started from
         again = any(done[0] == "scaled" for done in plan.done)
         seed = {"v": 2, "count": first["count"], "moved": {}, "shown": {}, "added": [],
-                "from": deepcopy(first["from"])} if again else None
-        return memo_after(psd, replace(plan, before=None, memo=seed, old=first["count"]), first["from"]["blob"])
+                "from": deepcopy(start)} if again else None
+        return memo_after(psd, replace(plan, before=None, memo=seed, old=first["count"]), start["blob"])
     scaled = [done[1] for done in plan.done if done[0] == "scaled"]
     if plan.undo or scaled and not blob or any(done[0] in ("split", "masked") for done in plan.done):
         return None
@@ -9099,7 +9100,8 @@ def plan_stars(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPars
       Lazarus's dead form) take the same count, laid out turned half round, or neither set is redrawn.
     - back to the card maker's count while the PSD's star memo holds (_memo_holds: no Photoshop save or other change
       to those layers since): the bake's own moves undone, its added layers deleted (owner 11-15, D14: _undo_stars);
-      another count after a shrink (option B): that undo first, then laid out from the maker's stars (_from_maker).
+      another count after a shrink (option B) or a texture's copies (_texture_copies: the texture itself no longer
+      covers every star): that undo first, then laid out from the maker's stars (_from_maker).
 
     Args:
         psd: The open card (not changed, but split: a layer drawing several stars is split in it)
@@ -9112,7 +9114,7 @@ def plan_stars(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPars
         IconPlan; raises Refused("unsupported-card", field="stars") when the layout is not one of those
     """
     memo = _memo_holds(psd, "stars", parsed["card"].get("stars"))
-    back = memo is not None and (value == memo["count"] or bool(memo.get("scaled")))
+    back = memo is not None and (value == memo["count"] or bool(memo.get("scaled")) or _copied_texture(psd, memo))
     undo = _undo_stars(psd, memo, parser) if back else None
     if undo is not None and value == memo["count"]:     # back to the maker's count: the bake's own moves undone (D14)
         return undo
@@ -9122,6 +9124,12 @@ def plan_stars(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPars
     plan = _new_stars(psd, parsed, value, parser, split)
     plan.memo = memo
     return plan
+
+
+def _copied_texture(psd: PSDImage, memo: dict) -> bool:
+    """Whether the bake a memo tells of copied a texture clipped onto the stars' group (_texture_copies)."""
+    added = [layer for layer in psd.descendants() if layer.layer_id in memo["added"] and layer.clipping]
+    return any(base is not None and base.is_group() for base in map(_clip_base, added))
 
 
 def _new_stars(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDParser], split: bool) -> IconPlan:
@@ -9135,9 +9143,9 @@ def _new_stars(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPars
 def _from_maker(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDParser], memo: dict,
                 undo: IconPlan) -> Optional[IconPlan]:
     """
-    Another count on a card whose memo holds a shrink (option B): undo (_undo_stars, set_icons applies it first), then
-    `value` laid out from the maker's stars as a bake of the maker's PSD would; planned on a copy with the undo applied,
-    told onto psd's layers. None (planned as before) when that refuses, splits a star, turns one or has a texture.
+    Another count on a card whose memo holds a shrink (option B) or a texture's copies: undo (_undo_stars, set_icons
+    applies it first), then `value` laid out from the maker's stars as a bake of the maker's PSD would; planned on a copy
+    with the undo applied, told onto psd's layers. None (planned as before) when that refuses, splits a star or turns one.
     """
     work = _reopened(psd)
     try:
@@ -9151,7 +9159,7 @@ def _from_maker(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPar
     gone = {id(one) for layer in undo.removed for one in [layer, *(layer.descendants() if layer.is_group() else ())]}
     mine = [layer for layer in psd.descendants() if id(layer) not in gone]
     theirs = list(work.descendants())
-    if plan.done or plan.textures or any(isinstance(unit, _Turned) for unit, *_ in plan.copies) \
+    if plan.done or any(isinstance(unit, _Turned) for unit, *_ in plan.copies) \
             or [layer.layer_id for layer in mine] != [layer.layer_id for layer in theirs]:
         return None
     back = {id(layer): one for layer, one in zip(theirs, mine)}
@@ -9160,6 +9168,7 @@ def _from_maker(psd: PSDImage, parsed: dict, value: int, parser: Optional[PSDPar
     plan.copies = [(replace(unit, layers=[back[id(layer)] for layer in unit.layers]), dx, dy, name)
                    for unit, dx, dy, name in plan.copies]
     plan.scaled = [(back[id(layer)], s, centre, to) for layer, s, centre, to in plan.scaled]
+    plan.textures = [back[id(layer)] for layer in plan.textures]
     plan.old, plan.memo, plan.before = parsed["card"].get("stars"), memo, undo
     plan.how = f"from the card maker's {memo['count']}: {plan.how}"
     return plan
@@ -10368,8 +10377,11 @@ def _index_chain(edit: Edit, before: dict, after: dict) -> None:
     edit.shifted = [(after[key], before[key], *net(key)) for key in keys if net(key) != (0, 0) or key in rects]
     copies = [(old, new, done[3], done[4]) for done in plan.done if done[0] == "copy"
               for old, new in zip(_subtree_records(done[1]), _subtree_records(done[2]))]
+    paint = [done for done in plan.done if done[0] == "masked copy"]      # a texture's copy masked to a star
+    copies += [(done[1]._record, done[2]._record, done[3], done[4]) for done in paint]
     edit.copied = [(after[id(new)], before[id(old)], dx + first(id(old))[0], dy + first(id(old))[1])
                    for old, new, dx, dy in copies]
+    edit.masked = sorted(after[id(done[2]._record)] for done in paint)
     edit.made = [(after[id(done[1]._record)], done[2]) for done in plan.done if done[0] == "made"]
     edit.removed = sorted(before[id(record)] for done in undo.done if done[0] == "removed" for record in done[2])
     edit.unfiltered = [uid for done in undo.done if done[0] == "removed" for uid in done[3]]
