@@ -328,6 +328,66 @@ def test_redraw_linked_one_file_two_users(tmp_path, capsys):
         assert np.abs(png - render).max() <= png_export.TOL
 
 
+def test_a_refused_redraw_is_told_and_waits_for_a_change(tmp_path, capsys, monkeypatch):
+    """A card whose PNG can't follow its changed linked file: nothing lands, the data keeps why (db/links.json: a hand
+    note), and it is not due again until the PSD, that file, a PNG or the drawing tools change."""
+    import commands.card_checks as cc
+    import commands.card_data as cd
+    repo, db, report, rel, art = tmp_path / "cards", tmp_path / "db", tmp_path / "linked", "Items/B.psd", "MDW/Linked/art.png"
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,
+                                    capture_output=True, text=True).stdout
+    for folder in (repo / "MDW/Linked", repo / "Items", db):
+        folder.mkdir(parents=True)
+    git("init", "-q")
+
+    def commit(path: str, data: bytes) -> dict:
+        (repo / path).write_bytes(data)
+        git("add", "-A")
+        git("commit", "-qm", path)
+        return pl._tree_at(str(repo), "HEAD")
+
+    def due(links: dict) -> str:
+        (db / "links.json").write_text(json.dumps(links))
+        capsys.readouterr()
+        assert pl.main(["due", "--clone", str(repo), "--db", str(db)]) == 0
+        return capsys.readouterr().out.strip()
+    data, corners = _png(_art(), 9), [300, 200, 450, 200, 450, 320, 300, 320]
+    psd = PSDImage.new("RGB", (600, 500))
+    PixelLayer.fromarray(np.full((500, 600, 4), (240, 240, 230, 255), np.uint8), psd, name="bg")
+    out, box = pl.draw(np.asarray(_art()), corners, pl.PS_AUTO)
+    layer = PixelLayer.fromarray((out * 255 + 0.5).astype(np.uint8), psd, name="art", top=box[1], left=box[0])
+    pl.link_pixels(layer, rel, art, data, corners)
+    _strip(psd).save(repo / rel, update_preview=False)
+    commit(art, data)
+    tree = commit("Items/B.png", _png(Image.effect_noise((600, 500), 200).convert("RGB")))     # shows another picture
+    record = {"blob": tree[rel], "links": [{"path": art, "name": "art.png", "size": len(data), "drawn": tree[art]}]}
+    sizes = {tree[art]: len(data)}
+    edit = _art()
+    ImageDraw.Draw(edit).rectangle((10, 30, 40, 50), fill=(250, 250, 0, 255))
+    tree = commit(art, _png(edit))
+    links = {"files": {art: {**sizes, tree[art]: len(_png(edit))}}, rel: record}
+    assert due(links) == "1"
+    assert pl.main(["redraw", "--local", str(repo), "--db", str(db), "--out", str(report)]) == 0
+    records = json.loads((report / "records.json").read_text())
+    assert [list(doc) for doc in records] == [["refused"]] and pl._tree_at(str(repo), "HEAD") == tree
+    links.update(cd._with_refusals({rel: record}, {}, records))
+    assert due(links) == "0"
+    note = cc.link_notes(rel, tree[rel], links, lambda path: tree.get(path, ""), {}, {})
+    assert len(note) == 1 and note[0].startswith("Links art.png, changed since: Card sync could not draw it again (")
+    assert cd._with_refusals({rel: record}, links, [])[rel] == links[rel]                    # read again at the same blob
+    assert cd._with_refusals({rel: {**record, "blob": "new"}}, links, records)[rel] == {**record, "blob": "new"}
+    with monkeypatch.context() as patch:
+        patch.setattr(pl, "redraw_tools", lambda: "a new release")
+        assert due(links) == "1"
+    commit("Items/B.png", _png(Image.new("RGB", (600, 500))))
+    assert due(links) == "1"
+    git("reset", "-q", "--hard", "HEAD^")
+    assert due(links) == "0"
+    tree = commit(art, _png(_art(), 1))
+    links["files"][art][tree[art]] = len(_png(_art(), 1))
+    assert due(links) == "1" and not cc.link_notes(rel, tree[rel], links, lambda path: tree.get(path, ""), {}, {})
+
+
 def test_photoshop_resampling():
     """draw's PS_ modes against Photoshop 2023's own pixels (fixtures/ps_resample.json: placed noise at its Image
     Interpolation preference: Bicubic Automatic enlarging and reducing, straight alpha, nearest): within 6 levels,

@@ -28,9 +28,9 @@ largest skills are an index over `reference/<topic>.md` (read the topic file, no
 `ac-worker` (the worker not yet test-run: start with one small lane); workflows need no asking when the work is truly parallel or very large (global CLAUDE.md). The AC suite is green
 again (1352): the corpus test is pinned to TC e5259412, whose PSDs the clone has.
 
-**12-25 review fixes (report `docs/Finished/session-2026-12-25/README.md`):** 28 of 30 findings fixed in the bot, the bake,
-the guards and the website's search; the timeline tools moved to `archive/card-timelines`. Items 27 and 28 wait for the
-owner's answer (the report's "Waiting for the owner"): don't build them before.
+**12-25 review fixes (report `docs/Finished/session-2026-12-25/README.md`):** all 30 findings done in the bot, the bake, the
+guards and the website's search; the timeline tools moved to `archive/card-timelines`. Watch: the first linked file a
+card's PNG can't follow (a `refused` key in `db/links.json`, a hand flag, "Linked redraw" 0 due on the next run).
 
 `git pull --ff-only` both checkouts first (TC with `GIT_NO_LAZY_FETCH=1`; a blob it lacks is fetched in one batch).
 Nothing is in flight or half-landed. `firstrepo.git` and the Discord archive are on the owner's external SSD: ask the

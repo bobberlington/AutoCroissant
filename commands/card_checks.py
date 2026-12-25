@@ -116,6 +116,7 @@ DUP_NOTE = "{name} is drawn apart from this PSD: when the card changes, export i
 LINK_MISSING = "Links {name}, which is not in the repo: push that file."
 LINK_ALIKE = "Links {name}, which looks the same as {kept}: link {kept} instead."
 LINK_STUCK = "{layer} links {name}, changed since: Card sync could not draw it again ({why}); update it in Photoshop."
+LINK_LEFT = "Links {name}, changed since: Card sync could not draw it again ({why}); update it in Photoshop and export its PNGs."
 CUSTOM_NOTES = {"icons": "Its stat bars are separate icons with gaps, not the template's cells.",
                 "pictures": "Its stat bars are pictures, not the template's cells.",
                 "shape": "Its stat bars have their own shape, not the template's cells.",
@@ -881,7 +882,8 @@ def look_alikes(links: dict, sha: Callable[[str], str], paths) -> dict:
 
 def link_notes(rel: str, blob: str, links: dict, sha: Callable[[str], str], alike: dict, record: dict) -> list:
     """The hand notes of a PSD's links (db/links.json at its blob) against the tree now: a file the repo lacks, a
-    look-alike, a changed file Card sync could not draw again (record's unredrawable). [] without a record at the blob."""
+    look-alike, a changed file Card sync could not draw again (record's unredrawable, or the redraw's own refusal:
+    psd_links._refusal). [] without a record at the blob."""
     found = links.get(rel)
     if not isinstance(found, dict) or found.get("blob") != blob:
         return []
@@ -896,8 +898,11 @@ def link_notes(rel: str, blob: str, links: dict, sha: Callable[[str], str], alik
         size = ((links.get("files") or {}).get(path) or {}).get(sha(path))
         due = size is not None and (link.get("size") != size or bool(link.get("drawn") and link["drawn"] != sha(path)))
         stuck = (record.get("unredrawable") or {}).get(path)
+        left = ((found.get("refused") or {}).get("links") or {}).get(path)
         if due and stuck:
             out.append(LINK_STUCK.format(layer=stuck[0], name=basename(path), why=stuck[1]))
+        elif due and left and left[0] == sha(path):
+            out.append(LINK_LEFT.format(name=basename(path), why=left[1]))
     return list(dict.fromkeys(out))
 
 

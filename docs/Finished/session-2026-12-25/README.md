@@ -34,14 +34,15 @@ AC 4660bb34, TC 792aaf85, jetson 4660bb34 (02:17: 42 commands, 780 cards; the ca
 credits (one blocker, in the guards, fixed), then the credits ran out and an Opus agent read the bake (its blocker was
 disproved on the live data: `db/verdicts.json` holds 10 cards' sizes; two small fixes made).
 
-## Waiting for the owner
+## Items 27 and 28 (owner 12-25: "ship item 27, see if we can improve upon it at all. you can also do item 28")
 
-- **28** (a linked picture that a card's PNG can't follow is told to nobody, and is tried again on every run): real, no card
-  is in that state. Smallest design: one key per PSD in `db/links.json`, `refused: {linked path: [linked blob, why]}`;
-  `due_links` skips it at the same blobs, `link_notes` words it.
-- **27** (stars or types beside another field draw the card three times): built, 0.4 to 1 s less per mixed edit, same PSDs
-  and PNGs on 5 edits. Held back: a stars or types edit spilling only into another edited box would bake instead of
-  refusing. Patch: `~/Documents/Tools/wt/scratch/s1225/bake/item27/`.
+- **27**, rebuilt rather than the held patch: `gate_step` draws the box each stars or types edit can change right after it
+  and refuses a pixel outside that edit's region, `gate_dirty` checks the rest against that. No whole-card render is left
+  (`gate_outside`, `gate_untouched` deleted), no refusal is loosened, and a lone stars or types edit's merge cuts from the
+  gate's render too. 72 edits on 19 cards: the same PSD bytes, PNG bytes and refusals; CPU 1.88 -> 1.28 s (Yin Yarn stars
+  and HP), 1.11 -> 0.53 s (Bulborb Larva stars and types), 23% less over 41 baked edits.
+- **28**: what the linked redraw refuses stays in the PSD's `db/links.json` record (`refused`): a hand note, not due again
+  until the PSD, the file, a PNG or the drawing tools change. No workflow change.
 
 ## Seen, not changed
 

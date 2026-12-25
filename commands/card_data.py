@@ -1067,7 +1067,20 @@ def pixel_hash(data: bytes, path: str) -> str:
     return sha1(repr(image.size).encode() + image.tobytes()).hexdigest()
 
 
-def gather_links(build: "GitBuild", before: dict) -> dict:
+def _with_refusals(psds: dict, before: dict, records: list) -> dict:
+    """The PSDs' link records with what Card sync's redraw could not do (psd_links._refusal in records, oldest first; else
+    before's), while the PSD keeps its blob: such a link is not due again, and is a hand note."""
+    found = {rel: one for doc in records for rel, one in (doc.get("refused") or {}).items()}
+    out = {}
+    for rel, record in psds.items():
+        old, new = before.get(rel) or {}, found.get(rel) or {}
+        refused = {k: v for k, v in new.items() if k != "blob"} if new.get("blob") == record["blob"] else \
+            old.get("refused") if old.get("blob") == record["blob"] else None
+        out[rel] = {**record, "refused": refused} if refused and "links" in record else record
+    return out
+
+
+def gather_links(build: "GitBuild", before: dict, records: list = ()) -> dict:
     """
     db/links.json after this run: every PSD and .psb of the tree (cards from this run's parse, the others read when
     their blob moved, DOWNLOAD_WORKERS at a time, RANGED_WORKERS by ranges on a runner: range reads, else the local store,
@@ -1148,7 +1161,7 @@ def gather_links(build: "GitBuild", before: dict) -> dict:
             except Exception as e:                  # no look-alike test for it; None: not read again
                 pixels[sha] = None
                 print(f"{path}: pixels not read ({e})")
-    return {**psds, "files": files, "pixels": pixels}
+    return {**_with_refusals(psds, before, records), "files": files, "pixels": pixels}
 
 
 def _tagged(tree) -> bool:
@@ -1737,7 +1750,7 @@ def build(repository: str, checkout: str, db_dir: str, head: str = "HEAD", blobs
             start_archived(db.old_stats, list(gone), index)
         edits, authors = run_build.file_commit(EDITS_PATH), run_build.file_commit(AUTHORS_PATH)
         record_versions(before, archived_before, db, run_build.reparsed, run_build.restored, index, edits, authors)
-        links = gather_links(run_build, links_before)
+        links = gather_links(run_build, links_before, records or [])
         colors = status_colors(run_build, colors_before)
         run_build.duplicate_versions()
         db.drop_stale_archives()

@@ -139,7 +139,10 @@ commit comment, no block. 2026-11-22 (data 85d6f44a, run 45111548362): 769 recor
 (Beholster's names marked intended, TC b62f36de). Each record's `unredrawable`: the linked pictures Card sync could not
 draw again if their file changed (`psd_links.why_not_redrawn`: a warp, smart filters, or a placement the redraw can't
 reproduce), a hand note only once that file changes (`card_checks.LINK_STUCK`: '... Card sync could not draw it again
-(<why>); update it in Photoshop.'). Since the pin `cards-20261122` the fork draws Puppet Warp, a one-quad Perspective
+(<why>); update it in Photoshop.'). Since 2026-12-25 what Card sync's redraw refused (that, or a PNG that can't follow)
+stays in the PSD's `db/links.json` record (`refused`: `psd_links._refusal`, handed over in the redraw's records.json): a
+hand note, and not due again until the PSD, that file, one of its PNGs, the psd-tools fork or `psd_links.REDRAW_VERSION` (bump it
+when the redraw can draw more) changes. Since the pin `cards-20261122` the fork draws Puppet Warp, a one-quad Perspective
 Warp, Invert, Gaussian and Motion Blur, Mosaic on the canvas's grid, master-only Hue/Saturation, untinted Black & White
 and Relative Selective Color (`SmartObject.can_draw_filters`), and 4 x 4 warpCustom warps (a file of another size only
 on an upright quad, as Photoshop's Update): 46 pictures on 40 cards -> 1 (Burly Bomb's Reduce Noise). Since the pin

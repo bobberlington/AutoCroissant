@@ -1516,6 +1516,36 @@ class Redrawn:
     linked: list = field(default_factory=list)      # PSD paths written with a linked picture drawn again
     glyphs: list = field(default_factory=list)      # PSD paths written with icon glyphs drawn again (psd_glyphs)
     flagged: dict = field(default_factory=dict)     # {PSD path: hand note} glyphs left as they are (Card Edits.json)
+    refused: dict = field(default_factory=dict)     # {PSD path: _refusal} links left as they are (db/links.json)
+
+
+REDRAW_VERSION = 1          # bump when redraw_linked can draw more: what it refused is tried again
+
+
+@cache
+def redraw_tools() -> str:
+    """What draws here: REDRAW_VERSION and the installed psd-tools (the fork's commit). A refusal holds for it alone."""
+    from importlib.metadata import distribution
+    found = distribution("psd-tools")
+    source = loads(found.read_text("direct_url.json") or "{}").get("vcs_info") or {}
+    return f"{REDRAW_VERSION}-{(source.get('commit_id') or found.version)[:12]}"
+
+
+def _refusal(rel: str, tree: dict, links: dict) -> dict:
+    """What redraw_linked could not do on a PSD ({linked path: why}), as the data keeps it in its db/links.json record
+    (card_data.gather_links; worded by card_checks.link_notes): at these blobs."""
+    main, numbered = _pictures(tree, rel)
+    return {"blob": tree[rel], "pngs": [tree[p] for p in (main, *numbered) if p], "by": redraw_tools(),
+            "links": {path: [tree[path], why] for path, why in links.items()}}
+
+
+def _left(record: dict, rel: str, tree: dict) -> dict:
+    """{linked path: its blob} of a record's refused links that would be refused again: the PSD's PNGs and the tools as
+    they were (the record is at the PSD's blob)."""
+    found = record.get("refused")
+    if not found or found["by"] != redraw_tools() or found["pngs"] != _refusal(rel, tree, {})["pngs"]:
+        return {}
+    return {path: blob for path, (blob, _) in found["links"].items()}
 
 
 def due_links(links: dict, tree: dict, sizes: dict) -> dict:
@@ -1523,15 +1553,16 @@ def due_links(links: dict, tree: dict, sizes: dict) -> dict:
     C1: {PSD path: [(link record, current blob)]} whose file changed, read off main's tree (no diff range: a capped run
     loses nothing): a size off the file's, or a drawn-from blob older than the file's of the same size. A link to a
     missing file is G4's; a link Photoshop made (no `drawn`) of the same size is never due (R21). A PSD whose record is
-    not at its blob is skipped.
+    not at its blob is skipped, and a file it was refused with (_left).
     """
     out = {}
     for rel, record in sorted(links.items()):
         if record.get("error") or tree.get(rel) != record.get("blob"):
             continue
+        left = _left(record, rel, tree)
         for link in record.get("links") or []:
             path = link.get("path")
-            if not path or path not in tree:
+            if not path or path not in tree or left.get(path) == tree[path]:
                 continue
             blob = tree[path]
             size = sizes.get(path)
@@ -1543,7 +1574,8 @@ def due_links(links: dict, tree: dict, sizes: dict) -> dict:
     return out
 
 
-def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], Optional[bytes]], seen: dict) -> tuple:
+def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], Optional[bytes]], seen: dict,
+               refused: Optional[dict] = None) -> tuple:
     """
     C4 on one PSD, per link whose file changed: the size it records is not the file's, or its contentID says it was
     drawn from an older blob of the path (a same-size edit; a link Photoshop made of the file's size is never due, R21).
@@ -1561,6 +1593,7 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
         tree: {repo path: blob} at the head
         read_blob: blob sha -> bytes (None when the clone lacks it)
         seen: db/links.json's files, {repo path: {blob: size}}: the path's blobs so far
+        refused: Filled with {linked path: why} of the links left as they are
 
     Returns:
         (changed: bool, pixels: bool (a raster was drawn again: the PNG may move), notes)
@@ -1568,6 +1601,11 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
     from commands.psd_edit import image_mode
     changed = pixels = False
     notes = []
+
+    def leave(link, layers: list, why: str) -> None:
+        notes.append(NOT_REDRAWN.format(layer=layers[0].name, name=basename(link.path), why=why))
+        if refused is not None:
+            refused[link.path] = why
     for link in links_of(psd, rel, tree):
         if link.path is None or link.path not in tree:
             continue
@@ -1590,7 +1628,7 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
         new_rgba, new_icc = _decoded(new, kind)
         layers = _layers_of(psd, link.uuid)
         if new_rgba is None:
-            notes.append(NOT_REDRAWN.format(layer=layers[0].name, name=basename(link.path), why="it is no picture"))
+            leave(link, layers, "it is no picture")
             continue
         old_rgba, old_icc = _decoded(old, file_type(old, link.path)) if old is not None else (None, None)
         size = (new_rgba.shape[1], new_rgba.shape[0])
@@ -1614,7 +1652,7 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
                                                           filters_on(layer, new_quad(layer, size, boxes), size)) and
                                                      "smart filters")] if w), None)
         if why:
-            notes.append(NOT_REDRAWN.format(layer=layers[0].name, name=basename(link.path), why=why))
+            leave(link, layers, why)
             continue
         drawn = in_document(psd, new_rgba, new_icc) if not same and not trim else None
         was = None if drawn is None or old_rgba is None else in_document(psd, old_rgba, old_icc)    # card colours
@@ -1821,7 +1859,8 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
             return blobs.get(blob)
         raw = blobs[tree[rel]]
         old, new = use_record(PSDImage.open(BytesIO(raw)), rel), PSDImage.open(BytesIO(raw))
-        changed, moved, notes = redraw_psd(new, rel, tree, read_blob, seen) if rel in due else (False, False, [])
+        left: dict = {}
+        changed, moved, notes = redraw_psd(new, rel, tree, read_blob, seen, left) if rel in due else (False, False, [])
         if notes:
             out.notes[rel] = notes
         data = None
@@ -1839,6 +1878,8 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
             else:
                 data = done if drawn else data
         if data is None:
+            if left:
+                out.refused[rel] = _refusal(rel, tree, left)
             continue
         moved = moved or bool(drawn)
         files = {rel: data}
@@ -1859,6 +1900,8 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
                 if drawn and rel not in out.flagged:    # not due again at this blob
                     from commands import psd_glyphs
                     out.flagged[rel] = psd_glyphs.NOTE.format(why="its PNG could not follow")
+                if rel in due:
+                    out.refused[rel] = _refusal(rel, tree, {**{link["path"]: why for link, _ in due[rel]}, **left})
                 continue
             if found_png.outcome == "re-exported":
                 files[main] = found_png.data
@@ -1995,9 +2038,10 @@ def main(args: Optional[list] = None) -> int:
         with open(posixpath_join(opts.out, "redraw.json"), "w", encoding="utf-8") as fh:
             dump({"due": len(found.due), "cards": found.cards, "left": found.due, "commit": commit, "notes": found.notes,
                   "glyphs": found.glyphs, "flagged": found.flagged}, fh, indent=1)
-        if commit:                              # card-sync.yml's Bake records hands them to the data (card_data --records)
+        records = (found.records if commit else []) + ([{"refused": found.refused}] if found.refused else [])
+        if records and not opts.dry_run:        # card-sync.yml's Bake records hands them to the data (card_data --records)
             with open(posixpath_join(opts.out, "records.json"), "w", encoding="utf-8") as fh:
-                dump(found.records, fh)
+                dump(records, fh)
     return 0
 
 
