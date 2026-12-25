@@ -333,7 +333,8 @@ def test_a_refused_redraw_is_told_and_waits_for_a_change(tmp_path, capsys, monke
     note), and it is not due again until the PSD, that file, a PNG or the drawing tools change."""
     import commands.card_checks as cc
     import commands.card_data as cd
-    repo, db, report, rel, art = tmp_path / "cards", tmp_path / "db", tmp_path / "linked", "Items/B.psd", "MDW/Linked/art.png"
+    repo, db, report, rel, art, two = tmp_path / "cards", tmp_path / "db", tmp_path / "linked", "Items/B.psd", \
+        "MDW/Linked/art.png", "MDW/Linked/two.png"
     git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,
                                     capture_output=True, text=True).stdout
     for folder in (repo / "MDW/Linked", repo / "Items", db):
@@ -351,25 +352,37 @@ def test_a_refused_redraw_is_told_and_waits_for_a_change(tmp_path, capsys, monke
         capsys.readouterr()
         assert pl.main(["due", "--clone", str(repo), "--db", str(db)]) == 0
         return capsys.readouterr().out.strip()
-    data, corners = _png(_art(), 9), [300, 200, 450, 200, 450, 320, 300, 320]
-    psd = PSDImage.new("RGB", (600, 500))
+    data, psd = _png(_art(), 9), PSDImage.new("RGB", (600, 500))
     PixelLayer.fromarray(np.full((500, 600, 4), (240, 240, 230, 255), np.uint8), psd, name="bg")
-    out, box = pl.draw(np.asarray(_art()), corners, pl.PS_AUTO)
-    layer = PixelLayer.fromarray((out * 255 + 0.5).astype(np.uint8), psd, name="art", top=box[1], left=box[0])
-    pl.link_pixels(layer, rel, art, data, corners)
+    for path, x in ((art, 300), (two, 50)):
+        corners = [x, 200, x + 150, 200, x + 150, 320, x, 320]
+        out, box = pl.draw(np.asarray(_art()), corners, pl.PS_AUTO)
+        layer = PixelLayer.fromarray((out * 255 + 0.5).astype(np.uint8), psd, name=path[11:14], top=box[1], left=box[0])
+        pl.link_pixels(layer, rel, path, data, corners)
     _strip(psd).save(repo / rel, update_preview=False)
     commit(art, data)
+    commit(two, data)
     tree = commit("Items/B.png", _png(Image.effect_noise((600, 500), 200).convert("RGB")))     # shows another picture
-    record = {"blob": tree[rel], "links": [{"path": art, "name": "art.png", "size": len(data), "drawn": tree[art]}]}
+    record = {"blob": tree[rel], "links": [{"path": path, "name": path[11:], "size": len(data), "drawn": tree[path]}
+                                           for path in (art, two)]}
     sizes = {tree[art]: len(data)}
     edit = _art()
     ImageDraw.Draw(edit).rectangle((10, 30, 40, 50), fill=(250, 250, 0, 255))
     tree = commit(art, _png(edit))
-    links = {"files": {art: {**sizes, tree[art]: len(_png(edit))}}, rel: record}
+    links = {"files": {art: {**sizes, tree[art]: len(_png(edit))}, two: {tree[two]: len(data)}}, rel: record}
     assert due(links) == "1"
-    assert pl.main(["redraw", "--local", str(repo), "--db", str(db), "--out", str(report)]) == 0
-    records = json.loads((report / "records.json").read_text())
-    assert [list(doc) for doc in records] == [["refused"]] and pl._tree_at(str(repo), "HEAD") == tree
+
+    def redraw() -> list:
+        assert pl.main(["redraw", "--local", str(repo), "--db", str(db), "--out", str(report)]) == 0
+        assert pl._tree_at(str(repo), "HEAD") == tree                                        # nothing landed
+        return json.loads((report / "records.json").read_text())
+    records = redraw()
+    assert [list(doc) for doc in records] == [["refused"]] and list(records[0]["refused"][rel]["links"]) == [art]
+    assert " cards-" in records[0]["refused"][rel]["by"]                                     # the pinned release
+    unread = {}                                 # the file it was drawn from not fetched: nothing is settled
+    pl.redraw_psd(PSDImage.open(repo / rel), rel, tree, lambda blob: _png(edit) if blob == tree[art] else None,
+                  links["files"], unread)
+    assert unread == {}
     links.update(cd._with_refusals({rel: record}, {}, records))
     assert due(links) == "0"
     note = cc.link_notes(rel, tree[rel], links, lambda path: tree.get(path, ""), {}, {})
@@ -383,9 +396,16 @@ def test_a_refused_redraw_is_told_and_waits_for_a_change(tmp_path, capsys, monke
     assert due(links) == "1"
     git("reset", "-q", "--hard", "HEAD^")
     assert due(links) == "0"
+    tree = commit(two, _png(edit))              # another of its files changes: both stay refused, not in turns
+    links["files"][two][tree[two]] = len(_png(edit))
+    assert due(links) == "1"
+    links.update(cd._with_refusals({rel: record}, links, redraw()))
+    assert sorted(links[rel]["refused"]["links"]) == [art, two] and due(links) == "0"
     tree = commit(art, _png(_art(), 1))
     links["files"][art][tree[art]] = len(_png(_art(), 1))
-    assert due(links) == "1" and not cc.link_notes(rel, tree[rel], links, lambda path: tree.get(path, ""), {}, {})
+    assert due(links) == "1"
+    note = cc.link_notes(rel, tree[rel], links, lambda path: tree.get(path, ""), {}, {})
+    assert len(note) == 1 and note[0].startswith("Links two.png") and note[0].count("export") == 1
 
 
 def test_photoshop_resampling():

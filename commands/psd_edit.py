@@ -10699,16 +10699,38 @@ def gate_step(old: PSDImage, new: PSDImage, edits: list, last: Optional[tuple]) 
     from psd_tools.composite import rcache
     edit = edits[len(edits) - 1]
     with rcache.frozen(new):
-        box = union_box([_gate_box(old, new, [edit], {}), last and last[0]])
+        box = _whole_text(new, union_box([_gate_box(old, new, [edit], {}), last and last[0]]))
         if box is None:
             return None
-        pins = text_kwargs(new, "preview", edited_ids(edits))
+        pins = look_kwargs(new) if shared_ids(new, edits) else text_kwargs(new, "preview", edited_ids(edits))
         drawn = _draw_box(new, box, pins)
         if environ.get(DIRTY_VERIFY) == "1":
             _verify_dirty(old, new, box, None, drawn, pins)
     if not edit.region or union_box([edit.region, box]) != tuple(edit.region):
         _refuse_beyond(_after_last(_draw_box(old, box, look_kwargs(old)), box, last), drawn, box, [edit], True)
     return box, drawn
+
+
+def _whole_text(psd: PSDImage, box: Optional[tuple]) -> Optional[tuple]:
+    """box grown to hold every shown type layer it meets, on a card with a stored preview: the fork reads a text's blend
+    off that preview inside the box drawn, so a text cut by one box and not by the other would not draw alike."""
+    if box is None or not psd.has_preview():
+        return box
+    texts = [at for layer in psd.descendants() if layer.kind == "type" and layer.is_visible()
+             for at in [clip_to(layer.bbox, (0, 0, psd.width, psd.height))] if at]
+    while True:
+        grown = union_box([box, *(at for at in texts if clip_to(at, box))])
+        if grown == box:
+            return box
+        box = grown
+
+
+def shared_ids(psd: PSDImage, edits: list) -> bool:
+    """Whether a stars or types edit's layer has the id of a type layer it did not edit (text pins go by id)."""
+    mine = [layer for edit in edits if edit.field in ICON_FIELDS for layer in edit.layers]
+    ids = {layer.layer_id for layer in mine}
+    return any(layer.layer_id in ids and not any(layer is one for one in mine)
+               for layer in psd.descendants() if layer.kind == "type")
 
 
 def _gate_box(old: PSDImage, new: PSDImage, edits: list, lines: dict) -> Optional[tuple]:
@@ -12781,6 +12803,7 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
             try:
                 plan = plan_stars(new, parsed, value, parser, split=True) if name == "stars" \
                     else plan_types(new, parsed, value, parser, template, types_dir)
+                drawable(old)
                 edit = set_icons(new, plan, types_dir, rel)
                 start = perf_counter()
                 if left:
@@ -12829,7 +12852,8 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
     if changed or icon:
         try:
             with cache:
-                first = gate_dirty(old, new, changed, kept, icon, last, rest)  # valid inside the regions only (crop_pair)
+                keep = None if shared_ids(new, changed) else kept
+                first = gate_dirty(old, new, changed, keep, icon, last, rest)  # valid inside the regions only (crop_pair)
         except Refused:
             raise
         except Exception as error:              # as in the loop above

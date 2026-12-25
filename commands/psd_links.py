@@ -43,7 +43,7 @@ from io import BytesIO
 from json import dump, load, loads
 from math import floor
 from os import environ, makedirs
-from os.path import isfile, join as path_join
+from os.path import abspath, isfile, join as path_join
 from posixpath import basename, dirname, join as posixpath_join, splitext
 from re import IGNORECASE, compile as re_compile, sub
 from subprocess import PIPE, Popen, run as run_process
@@ -1524,18 +1524,17 @@ REDRAW_VERSION = 1          # bump when redraw_linked can draw more: what it ref
 
 @cache
 def redraw_tools() -> str:
-    """What draws here: REDRAW_VERSION and the installed psd-tools (the fork's commit). A refusal holds for it alone."""
-    from importlib.metadata import distribution
-    found = distribution("psd-tools")
-    source = loads(found.read_text("direct_url.json") or "{}").get("vcs_info") or {}
-    return f"{REDRAW_VERSION}-{(source.get('commit_id') or found.version)[:12]}"
+    """What draws here: REDRAW_VERSION and the psd-tools release requirements-cards.txt pins (the Actions install it by
+    name: the package itself doesn't say). A refusal holds for it alone."""
+    with open(path_join(dirname(dirname(abspath(__file__))), "requirements-cards.txt"), encoding="utf-8") as fh:
+        pin = next(line for line in fh if line.startswith("psd-tools"))
+    return f"{REDRAW_VERSION} {pin.strip().rpartition('@')[2]}"
 
 
-def _refusal(rel: str, tree: dict, links: dict) -> dict:
-    """What redraw_linked could not do on a PSD ({linked path: why}), as the data keeps it in its db/links.json record
-    (card_data.gather_links; worded by card_checks.link_notes): at these blobs."""
-    main, numbered = _pictures(tree, rel)
-    return {"blob": tree[rel], "pngs": [tree[p] for p in (main, *numbered) if p], "by": redraw_tools(),
+def _refusal(rel: str, tree: dict, links: dict, pngs: list) -> dict:
+    """What redraw_linked could not do on a PSD ({linked path: why}; pngs: its pictures' and duplicates'), as the data keeps
+    it in its db/links.json record (card_data.gather_links; worded by card_checks.link_notes): at these blobs."""
+    return {"blob": tree[rel], "pngs": {path: tree[path] for path in pngs}, "by": redraw_tools(),
             "links": {path: [tree[path], why] for path, why in links.items()}}
 
 
@@ -1543,7 +1542,10 @@ def _left(record: dict, rel: str, tree: dict) -> dict:
     """{linked path: its blob} of a record's refused links that would be refused again: the PSD's PNGs and the tools as
     they were (the record is at the PSD's blob)."""
     found = record.get("refused")
-    if not found or found["by"] != redraw_tools() or found["pngs"] != _refusal(rel, tree, {})["pngs"]:
+    if not found or found["by"] != redraw_tools() or any(tree.get(p) != blob for p, blob in found["pngs"].items()):
+        return {}
+    main, numbered = _pictures(tree, rel)
+    if {main, *numbered} - {"", *found["pngs"]}:    # a new picture
         return {}
     return {path: blob for path, (blob, _) in found["links"].items()}
 
@@ -1575,7 +1577,7 @@ def due_links(links: dict, tree: dict, sizes: dict) -> dict:
 
 
 def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], Optional[bytes]], seen: dict,
-               refused: Optional[dict] = None) -> tuple:
+               settled: Optional[dict] = None) -> tuple:
     """
     C4 on one PSD, per link whose file changed: the size it records is not the file's, or its contentID says it was
     drawn from an older blob of the path (a same-size edit; a link Photoshop made of the file's size is never due, R21).
@@ -1593,7 +1595,8 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
         tree: {repo path: blob} at the head
         read_blob: blob sha -> bytes (None when the clone lacks it)
         seen: db/links.json's files, {repo path: {blob: size}}: the path's blobs so far
-        refused: Filled with {linked path: why} of the links left as they are
+        settled: Filled with {linked path: why it was left as it is, "" when it was not}; none for a link judged without
+            a file of its (not fetched: tried again)
 
     Returns:
         (changed: bool, pixels: bool (a raster was drawn again: the PNG may move), notes)
@@ -1602,10 +1605,11 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
     changed = pixels = False
     notes = []
 
-    def leave(link, layers: list, why: str) -> None:
-        notes.append(NOT_REDRAWN.format(layer=layers[0].name, name=basename(link.path), why=why))
-        if refused is not None:
-            refused[link.path] = why
+    def settle(link, sure: bool, why: str = "", layers: list = ()) -> None:
+        if why:
+            notes.append(NOT_REDRAWN.format(layer=layers[0].name, name=basename(link.path), why=why))
+        if sure and settled is not None:
+            settled[link.path] = why
     for link in links_of(psd, rel, tree):
         if link.path is None or link.path not in tree:
             continue
@@ -1624,11 +1628,12 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
             continue
         old_blob = ours or next((b for b, size in known.items() if size == link.size and b != blob), None)
         old = read_blob(old_blob) if old_blob else None
+        sure = old is not None or not old_blob
         kind = file_type(new, link.path)
         new_rgba, new_icc = _decoded(new, kind)
         layers = _layers_of(psd, link.uuid)
         if new_rgba is None:
-            leave(link, layers, "it is no picture")
+            settle(link, sure, "it is no picture", layers)
             continue
         old_rgba, old_icc = _decoded(old, file_type(old, link.path)) if old is not None else (None, None)
         size = (new_rgba.shape[1], new_rgba.shape[0])
@@ -1652,7 +1657,7 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
                                                           filters_on(layer, new_quad(layer, size, boxes), size)) and
                                                      "smart filters")] if w), None)
         if why:
-            leave(link, layers, why)
+            settle(link, sure, why, layers)
             continue
         drawn = in_document(psd, new_rgba, new_icc) if not same and not trim else None
         was = None if drawn is None or old_rgba is None else in_document(psd, old_rgba, old_icc)    # card colours
@@ -1671,6 +1676,7 @@ def redraw_psd(psd: PSDImage, rel: str, tree: dict, read_blob: Callable[[str], O
                 pixels = True
         relink(psd, link.uuid, rel, link.path, len(new), blob, quads, size)
         set_ppi(layers, ppi(new, link.path))    # Photoshop's Update keeps the quad only at the file's ppi
+        settle(link, sure)
         changed = True
     return changed, pixels, notes
 
@@ -1859,8 +1865,8 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
             return blobs.get(blob)
         raw = blobs[tree[rel]]
         old, new = use_record(PSDImage.open(BytesIO(raw)), rel), PSDImage.open(BytesIO(raw))
-        left: dict = {}
-        changed, moved, notes = redraw_psd(new, rel, tree, read_blob, seen, left) if rel in due else (False, False, [])
+        settled: dict = {}
+        changed, moved, notes = redraw_psd(new, rel, tree, read_blob, seen, settled) if rel in due else (False, False, [])
         if notes:
             out.notes[rel] = notes
         data = None
@@ -1878,8 +1884,8 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
             else:
                 data = done if drawn else data
         if data is None:
-            if left:
-                out.refused[rel] = _refusal(rel, tree, left)
+            if settled:
+                out.refused[rel] = _refusal(rel, tree, settled, pngs)
             continue
         moved = moved or bool(drawn)
         files = {rel: data}
@@ -1900,8 +1906,9 @@ def redraw_linked(clone: str, links: dict, head: str = "HEAD", cards: int = CARD
                 if drawn and rel not in out.flagged:    # not due again at this blob
                     from commands import psd_glyphs
                     out.flagged[rel] = psd_glyphs.NOTE.format(why="its PNG could not follow")
-                if rel in due:
-                    out.refused[rel] = _refusal(rel, tree, {**{link["path"]: why for link, _ in due[rel]}, **left})
+                if settled and not drawn:       # with glyphs: maybe theirs, the links are tried alone next time
+                    why = why.removeprefix("PNG not made: ").removesuffix(f"; {png_export.EXPORT}")
+                    out.refused[rel] = _refusal(rel, tree, {path: own or why for path, own in settled.items()}, pngs)
                 continue
             if found_png.outcome == "re-exported":
                 files[main] = found_png.data

@@ -1384,3 +1384,21 @@ def test_a_mixed_edit_never_draws_the_whole_card(parser, tmp_path, monkeypatch):
     monkeypatch.setattr(pe, "gate_idempotence", lambda *a, **k: 0)
     baked = _bake(parser, _fixture(tmp_path), {"stars": 3, "types": ["fire", "water"]}, tmp_path, types_dir=_types_dir(tmp_path))[1]
     assert baked.parity["stars"]["bad_pct"] == baked.parity["types"]["bad_pct"] == 0
+
+
+def test_a_star_beside_text_is_judged_alike_in_both_boxes(parser, tmp_path, monkeypatch):
+    """A step's box holds a text it would cut (its blend is read off the stored preview in the box); a star with a text's
+    layer id pins no text; a card the fork can't draw refuses before anything is set."""
+    layer = lambda n, kind, box: SimpleNamespace(layer_id=n, kind=kind, bbox=box, is_visible=lambda: True)
+    star, title, far = layer(1, "pixel", (0, 0, 9, 9)), layer(2, "type", (50, 0, 90, 20)), layer(3, "type", (0, 80, 9, 99))
+    psd = SimpleNamespace(width=100, height=100, has_preview=lambda: True, descendants=lambda: [star, title, far])
+    assert pe._whole_text(psd, (0, 0, 60, 10)) == (0, 0, 90, 20) and pe._whole_text(psd, (0, 0, 40, 10)) == (0, 0, 40, 10)
+    edit = pe.Edit("stars", 1, 2, [star], [], (0, 0, 9, 9))
+    assert not pe.shared_ids(psd, [edit])
+    title.layer_id = 1
+    assert pe.shared_ids(psd, [edit]) and not pe.shared_ids(psd, [pe.Edit("name", "", "", [title], [], (50, 0, 90, 20))])
+    monkeypatch.setenv(pe.DIRTY_VERIFY, "0")
+    monkeypatch.setattr(pe, "undrawable", lambda psd: ["Knock"])
+    for jobs in ({"stars": 3}, {"stars": 3, "types": ["fire", "water"]}):
+        with pytest.raises(pe.Refused, match="Knock"):
+            _bake(parser, _fixture(tmp_path), jobs, tmp_path, types_dir=_types_dir(tmp_path))

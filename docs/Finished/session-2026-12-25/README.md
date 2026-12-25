@@ -39,10 +39,13 @@ disproved on the live data: `db/verdicts.json` holds 10 cards' sizes; two small 
 - **27**, rebuilt rather than the held patch: `gate_step` draws the box each stars or types edit can change right after it
   and refuses a pixel outside that edit's region, `gate_dirty` checks the rest against that. No whole-card render is left
   (`gate_outside`, `gate_untouched` deleted), no refusal is loosened, and a lone stars or types edit's merge cuts from the
-  gate's render too. 72 edits on 19 cards: the same PSD bytes, PNG bytes and refusals; CPU 1.88 -> 1.28 s (Yin Yarn stars
-  and HP), 1.11 -> 0.53 s (Bulborb Larva stars and types), 23% less over 41 baked edits.
+  gate's render too. 83 edits on 26 cards (7 with Photoshop's stored preview): the same PSD bytes, PNG bytes and refusals;
+  CPU 1.88 -> 1.28 s (Yin Yarn stars and HP), 1.11 -> 0.53 s (Bulborb Larva stars and types), 25% less over 41 baked
+  edits, 38% over 24 on the preview cards. An Opus review (the credits were out) found what the sample had not: a text cut
+  by one box and not the other (`_whole_text`), a star sharing a text's layer id (`shared_ids`), the lost `drawable` check.
 - **28**: what the linked redraw refuses stays in the PSD's `db/links.json` record (`refused`): a hand note, not due again
-  until the PSD, the file, a PNG or the drawing tools change. No workflow change.
+  until the PSD, the file, a PNG or the drawing tools (`requirements-cards.txt`'s pin) change. Nothing is kept of a file
+  that could not be fetched, nor when icon glyphs were drawn in the same rewrite. No workflow change.
 
 ## Seen, not changed
 
