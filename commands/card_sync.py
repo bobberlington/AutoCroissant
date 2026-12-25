@@ -26,7 +26,8 @@ except ImportError:                                  # tests and scripts without
 from global_config import (AUTHORS_PATH, CARD_BRANCH, CARD_DATA_DIR, CARD_REPO, CREATED_PATH, DATA_BRANCH, EDITS_PATH,
                            ICON_MANIFEST_PATH, RULEBOOK_SRC, RULES_PATH, TYPES_DIR)
 from commands import card_db
-from commands.card_models import CardInfo
+from commands.card_edits import CardAuthors
+from commands.card_models import CardInfo, picture_only
 from commands.github_api import HEADERS, api_url, get_with_retry, session
 from commands.psd_analyzer import card_name, stats_db                # the facade's (architecture invariant: one stats_db)
 from commands.utils import queue_command, queue_edit, say
@@ -59,7 +60,7 @@ STAMPS = frozenset({"timestamp", "parser_version"})  # a re-read's stamps: no ch
 # ========================
 # Global State
 # ========================
-_loaded: dict = {"commit": None}                     # the data commit stats_db holds (None: nothing, or card_data/ unsynced)
+_loaded: dict = {"commit": None, "manifest": None}   # the data commit stats_db holds (None: nothing, or card_data/ unsynced)
 _sync_lock = Lock()                                  # one sync at a time (a reminder beside a command)
 _run_lock = Lock()                                   # one dispatched run followed at a time
 _checked: dict = {"at": monotonic()}                 # the last look at the data branch (the start counts: startup's)
@@ -282,10 +283,10 @@ def _by_reminder(interaction) -> bool:
 # ========================
 # Loading and syncing
 # ========================
-def _swap(stats: dict, old_stats, rulebook: list, commit: Optional[str]) -> None:
+def _swap(stats: dict, old_stats, rulebook: list, commit: Optional[str], manifest: Optional[dict]) -> None:
     """The in-memory database replaced by synced data (readers see the old or the new dict, never half)."""
     stats_db.stats, stats_db.old_stats, stats_db.rulebook = stats, old_stats, rulebook
-    _loaded["commit"] = commit
+    _loaded.update(commit=commit, manifest=manifest)
 
 
 def load_local() -> bool:
@@ -305,22 +306,26 @@ def load_local() -> bool:
     problems = card_db.check_db(folder, parse=False)    # parsed just above: the hashes
     if problems:
         print(f"{folder}: a sync was cut off ({'; '.join(problems)}); loaded until the next sync completes it")
-    _swap(stats, old, rulebook, None if problems else card_db.read_json(join(folder, card_db.SYNC_JSON)).get("commit"))
+    _swap(stats, old, rulebook, None if problems else card_db.read_json(join(folder, card_db.SYNC_JSON)).get("commit"),
+          card_db.read_json(join(folder, card_db.MANIFEST_JSON)))
     print(f"Card data loaded from {folder}: {len(stats)} cards")
     return True
 
 
 def _pull() -> tuple:
     """
-    One look at the data branch (card_db.sync), the database swapped when it moved. Hold _sync_lock.
+    One look at the data branch (card_db.sync), the database swapped when it has a new build (a Card checks commit has
+    the same one: its manifest is unchanged). Hold _sync_lock.
 
     Returns:
         (the manifest, reloaded)
     """
     _checked["at"] = monotonic()
     got = card_db.sync(CARD_DATA_DIR, CARD_REPO, DATA_BRANCH)
-    reloaded = got["commit"] != _loaded["commit"]
-    if reloaded:                                     # what the sync parsed, the rest from the copy
+    reloaded = _loaded["commit"] is None or (got["commit"] != _loaded["commit"] and got["manifest"] != _loaded["manifest"])
+    if not reloaded:
+        _loaded["commit"] = got["commit"]
+    else:                                            # what the sync parsed, the rest from the copy
         parsed = got.get("parsed") or {}
         if card_db.STATS_JSON in parsed and card_db.OLD_STATS_JSON in parsed:
             stats, old = parsed[card_db.STATS_JSON], parsed[card_db.OLD_STATS_JSON]
@@ -328,7 +333,7 @@ def _pull() -> tuple:
             stats, old, _, _ = card_db.read_db(CARD_DATA_DIR, details=False)
             stats, old = parsed.get(card_db.STATS_JSON, stats), parsed.get(card_db.OLD_STATS_JSON, old)
         rulebook = parsed[card_db.RULEBOOK_JSON] if card_db.RULEBOOK_JSON in parsed else card_db.read_rulebook(CARD_DATA_DIR)
-        _swap(stats, old, rulebook, got["commit"])
+        _swap(stats, old, rulebook, got["commit"], got["manifest"])
     return (got["manifest"], reloaded)
 
 
@@ -646,18 +651,63 @@ def request_run(interaction, full: bool, names: list) -> Optional[dict]:
         _run_lock.release()
 
 
+def _psd_card(text: str) -> tuple:
+    """(the card whose PSD the build reads for text: a file name, printed title, alias or old name, as /query, else
+    None; /query's guess)."""
+    from commands.query_card import _stats_name, card_repo      # lazy: query_card imports the card modules
+    stats, wanted = stats_db.stats, CardAuthors.key(text)
+    name = next((n for n in stats if CardAuthors.key(n) == wanted), None)
+    if name is None:
+        key, how, _ = card_repo.lookup(text)
+        found = _stats_name(card_name(card_repo.git_files.get(key) or "")) if key else None
+        if how not in ("exact", "renamed") or found not in stats:
+            return (None, found)
+        name = found
+    card = stats[name]                                # a second picture's, a picture-only duplicate's: its original
+    return (getattr(card, "variant_of", None) or (card.duplicate_of if picture_only(card) else None) or name, None)
+
+
+def named_cards(cards: str) -> tuple:
+    """
+    /update_stats cards: the typed names as the build takes them (the PSDs' card names); a name may hold a comma.
+
+    Returns:
+        (the names, a line for each part no card has); as typed while the card data or list is not loaded
+    """
+    from commands.query_card import card_repo
+    parts = [c for c in (cards or "").split(",") if c.strip()]
+    if not stats_db.stats or not card_repo.git_files:
+        return ([c.strip() for c in parts], [])
+    names, unknown, at = [], [], 0
+    while at < len(parts):
+        for end in range(min(at + 4, len(parts)), at, -1):     # the longest first (CardAuthors.keys: at most 4 parts)
+            name, guess = _psd_card(",".join(parts[at:end]).strip())
+            if name:
+                break
+        if name:
+            names.append(name)
+        else:
+            unknown.append(f"No card is named '{parts[at].strip()}'" + (f" (closest: {guess})." if guess else "."))
+        at = end
+    return (list(dict.fromkeys(names)), unknown)
+
+
 # ========================
 # Public API Functions
 # ========================
 def update(interaction=None, output_problematic: bool = True, force_update: bool = False, cards: str = "") -> list:
     """
-    /update_stats: with force_update or cards, a Card sync run first (request_run); then the sync
-    (Card sync starts its other runs itself). A reminder's plain sync is quiet (the console), unless it fails.
+    /update_stats: with force_update or cards, a Card sync run first (request_run; none when no name is a card's); then
+    the sync (Card sync starts its other runs itself). A reminder's plain sync is quiet (the console), unless it fails.
 
     Returns:
         The problem card messages of newly loaded data
     """
-    names = [c.strip() for c in (cards or "").split(",") if c.strip()]
+    names, unknown = ([], []) if force_update else named_cards(cards)
+    if unknown:
+        say(interaction, "\n".join(unknown))
+        if not names:
+            return []
     quiet = _by_reminder(interaction)
     if force_update or names:
         request_run(interaction, force_update, names)
@@ -702,6 +752,7 @@ __all__ = [
     'follow',
     'gh_command',
     'load_local',
+    'named_cards',
     'notes',
     'on_use',
     'report',

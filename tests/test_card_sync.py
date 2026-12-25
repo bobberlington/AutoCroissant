@@ -255,6 +255,10 @@ def test_sync_reloads_and_reports_what_changed(github, tmp_path):
     utils.dispatch_queue.clear()
     cs.sync(ME)
     assert _said()[0].startswith("Card data is already current: built ") and len(_said()) == 1
+    utils.dispatch_queue.clear()
+    github.commits["checks"], github.tip = github.commits[github.tip], "checks"   # a Card checks commit: the same build
+    assert cs.sync(ME) == [] and cs._loaded["commit"] == "checks"
+    assert _said()[0].startswith("Card data is already current: built ") and len(_said()) == 1
 
 
 def test_a_reminder_sync_is_quiet(github, tmp_path, capsys):
@@ -395,6 +399,20 @@ def test_cards_dispatch_follows_the_run_then_syncs(github, tmp_path):
     assert said[0] == f"Card sync run started (re-parsing Shadow Duelist, 00 Table of Contents): <{run_url}>"
     assert said[1] == f"Card sync run's card data finished: <{run_url}>" and said[2].startswith("Card data loaded")
     assert all(TOKEN not in s for s in said + _edits())
+
+
+def test_cards_are_named_as_query_names_them(github, tmp_path, monkeypatch):
+    """A printed title goes as its file name and a name with a comma whole; a name no card has starts nothing."""
+    from commands.query_card import card_repo
+    github.publish({n: _card(n) for n in ("Clot Black", "The Evil, Cursed Idol", "A Snack")}
+                   | {"A Snack2": _card("A Snack2", variant_of="A Snack")}, defaultdict(list), tmp_path)
+    _start()
+    monkeypatch.setattr(card_repo, "git_files", {"clot_black.png": "Buffs/Clot_Black.png", "black_clot.png": "Buffs/Clot_Black.png"})
+    monkeypatch.setattr(card_repo, "card_keys", ["clot_black.png", "black_clot.png"])
+    assert cs.named_cards("Black Clot, the evil,  cursed idol, a_snack2, Clot Black, Clot Blak") == (
+        ["Clot Black", "The Evil, Cursed Idol", "A Snack"], ["No card is named 'Clot Blak' (closest: Clot Black)."])
+    assert cs.update(ME, cards="Nothing Here") == [] and github.posts == []
+    assert _said() == ["No card is named 'Nothing Here'."]
 
 
 def test_a_run_replaced_by_a_scheduled_one_is_dispatched_again(github, tmp_path):
