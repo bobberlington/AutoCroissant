@@ -12,11 +12,11 @@ from conftest import SITE_SRC
 
 SITE = SITE_SRC / "site"
 CHAPTERS = [{"id": "damage-types", "num": "21", "title": "Damage Types", "source":
-             "# Damage Types\n\n## PIERCING\nIgnores **DEF**. (See: [DEF](#/rules/stats))\n\n## LIFE STEAL {.x}\nHeals.\n---\nAn example.\n## MOM'S RULE\nHers.\n"}]
+             "# Damage Types\n\n## PIERCING\nIgnores **DEF**. (See: [DEF](#/rules/stats))\n\n## LIFE STEAL {.x}\nHeals.\n---\nAn example.\n## MOM'S RULE\nHers.\n::: row\n## IN A ROW\n::: small\nIts own.\n:::\n:::\nNot its own.\n"}]
 TERMS = {"Piercing": {"see": "damage-types/piercing"}, "Life steal": {"see": "damage-types/life-steal", "also": ["lifesteal"]},
-         "PF": {"text": "Primary field."}, "Multi-hit": {"text": "Hits [fire] often."}, "Mom": {"see": "damage-types/moms-rule"}}
+         "PF": {"text": "Primary field."}, "Multi-hit": {"text": "Hits [fire] often."}, "Mom": {"see": "damage-types/moms-rule"}, "Row": {"see": "damage-types/in-a-row"}}
 TEXTS = ["Piercing, PIERCING and piercings; not piercinged", "life  steal, Life-steal, lifesteals. life\nsteal", "PF pf PFs 2PF, PF's", "multi hit multi-hits",
-         "[piercing] (2CD) piercing; Piercing Arrow then piercing", "", "“PF” é PF"]
+         "[piercing] (2CD) piercing; Piercing Arrow then piercing", "", "“PF” é PF", "MULTİ-HİT, p\u0131erc\u0131ng"]   # dotted and dotless i: no term, no crash
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +49,7 @@ def test_terms_read_their_text_or_section(bs, tmp_path, monkeypatch):
     got = read(bs, tmp_path, monkeypatch, {**TERMS, "Gone": {"see": "damage-types/no"}, "Empty": {}, "Long": {"text": "x" * 601}, "Odd": [1],
                                            "Also": {"text": "x", "also": [""]}})
     assert {n: t["x"] for n, t in got.items()} == {"Gone": "", "Life steal": "Heals.", "Mom": "Hers.", "Multi-hit": "Hits [fire] often.",
-                                                   "PF": "Primary field.", "Piercing": "Ignores DEF."}
+                                                   "PF": "Primary field.", "Piercing": "Ignores DEF.", "Row": "Its own."}
     assert read(bs, tmp_path, monkeypatch, "{") == {}
 
 
@@ -63,7 +63,7 @@ return [{json.dumps(TEXTS)}.map(s => terms.termSpans(s, ix).map(([a, b, n]) => [
   text.makeRenderer({{ cards: {json.dumps(cards)}, icons: {{}}, terms: t }}).render({json.dumps(TEXTS[4])})];""", "terms", "text")
     index = bs.term_index(terms)
     assert js[0] == [[list(s) for s in bs.term_spans(t, index)] for t in TEXTS]
-    assert [len(x) for x in js[0]] == [3, 3, 2, 2, 4, 0, 2]
+    assert [len(x) for x in js[0]] == [3, 3, 2, 2, 4, 0, 2, 0]
     assert js[1].count('class="term" data-tip="Piercing: Ignores DEF."') == 3   # the unknown [piercing] prints as text
     links = bs.name_links(cards, {}, {})
     assert bs.tts_terms("[fire] PF, Piercing Arrow; piercing PF", index, {"fire": {}}, links) == [["PF", "PF"], ["piercing", "Piercing"]]
@@ -76,9 +76,12 @@ def test_the_form_checks_and_the_file_keeps_its_shape(tmp_path):
     """What the form refuses; Terms.json one term a line, A-Z, an edit touching its own line only."""
     out = node(tmp_path, """const E = (name, t, was = "") => termspage.errorOf({ name, t }, { was, terms: { PF: { x: "a", also: ["primary field"] } }, statuses: ["Poison"] });
 const one = termspage.termsFile(null, { b: { text: "B", x: "B", by: "me" }, A: { see: "c/d", also: ["aa"], x: "words" } });
-return { errors: [E("", { text: "x" }), E("Poison", { text: "x" }), E("Primary-Field", { text: "x" }), E("New", {}), E("PF", { text: "x" }, "PF"), E("New", { see: "a/b" })],
-  one, two: termspage.termsFile(one, { b: null, C: { text: "C" } }), bad: await (async () => termspage.termsFile("{", {}))().then(() => "written", () => "refused") };""", "termspage")
-    assert [bool(e) for e in out["errors"]] == [True, True, True, True, False, False]
+return { errors: [E("", { text: "x" }), E("Poison", { text: "x" }), E("Primary-Field", { text: "x" }), E("New", {}), E("PF", { text: "x" }, "PF"), E("New", { see: "a/b" }), E("constructor", { text: "x" })],
+  clash: (() => { const hit = []; termspage.termsFile('{"terms": {"A": {"text": "theirs"}, "B": {"text": "b"}}}', { A: { text: "mine" }, B: { text: "new" } }, { A: { text: "was" }, B: { text: "b" } }, n => hit.push(n)); return hit; })(),
+  star: rulebook.inline("PF", { render: () => '<span data-tip="3★">PF ★</span>' }),
+  one, two: termspage.termsFile(one, { b: null, C: { text: "C" } }), bad: await (async () => termspage.termsFile("{", {}))().then(() => "written", () => "refused") };""", "termspage", "rulebook")
+    assert out["clash"] == ["A"] and out["star"] == '<span data-tip="3★">PF <span class="rb-stars">★</span></span>'
+    assert [bool(e) for e in out["errors"]] == [True, True, True, True, False, False, True]
     assert json.loads(out["one"])["terms"] == {"A": {"see": "c/d", "also": ["aa"]}, "b": {"text": "B", "by": "me"}}
     assert list(json.loads(out["two"])["terms"]) == ["A", "C"] and out["one"].splitlines()[3] == out["two"].splitlines()[3] and out["bad"] == "refused"
     kept = (SITE / "Terms.json").read_text(encoding="utf-8")
