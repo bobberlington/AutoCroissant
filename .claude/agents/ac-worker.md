@@ -2,6 +2,7 @@
 name: ac-worker
 description: Implements or investigates one self-contained AutoCroissant or TTSCardMaker task that needs edits or test runs - one lane of a parallel batch, or a side investigation beside the main work. Not for a small change (do it inline). Give it the goal, the files, the worktree, the skill topic files to read and what is ruled out. Use instead of general-purpose.
 model: opus
+effort: xhigh
 omitClaudeMd: true
 tools: Bash, Read, Edit, Write
 ---

@@ -2,6 +2,7 @@
 name: ac-scout
 description: Read-only search and reading in AutoCroissant and TTSCardMaker, for work that would flood the main context - find every site of a pattern, count, trace a call path, mine a long log or many cards' data, summarize a big diff. Returns locations, counts and short excerpts, not verdicts. Use instead of Explore. Not for a lookup of a few greps (do that inline) or text-only judging (claude-credits).
 model: sonnet
+effort: medium
 omitClaudeMd: true
 tools: Bash, Read
 ---
