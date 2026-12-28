@@ -160,7 +160,7 @@ def _created(thread) -> datetime:
 
 def _record(thread, forum) -> dict:
     return {"forum": str(forum.id), "created": _created(thread).isoformat(), "title": getattr(thread, "name", None),
-            "done": [], "outcome": None, "end": None}
+            "day": _day(_created(thread)), "done": [], "outcome": None, "end": None}
 
 
 def _tag_ids(thread) -> list:
@@ -363,6 +363,8 @@ def _read() -> None:
     try:
         with open(FORUM_JSON, encoding="utf-8") as f:
             _settings, _posts = _check(loads(f.read()))
+        for entry in _posts.values():               # from before the early ends: first checked at the next midnight
+            entry.setdefault("day", _day(_now()))
     except Exception as e:
         _load_error = f"{FORUM_JSON} can't be read ({type(e).__name__}: {e}); fix it or move it aside and restart"
         print(f"Forum votes: OFF: {_load_error}")

@@ -383,7 +383,7 @@ def test_checked_once_after_each_pacific_midnight(clock, monkeypatch, capsys):
     def at(day, hour, minute=1):                        # (checks so far, the last day checked) after a pass then
         passes(client, datetime(2026, 11, day, hour, minute, tzinfo=timezone.utc), now=clock)
         return forum.counts, saved()["posts"][str(post.id)].get("day")
-    assert at(1, 6, 59) == (0, None)
+    assert at(1, 6, 59) == (0, "2026-10-31")
     assert at(1, 7) == at(1, 7, 6) == (1, "2026-11-01")
     restart(monkeypatch)
     assert at(1, 12) == at(2, 7, 59) == (1, "2026-11-01")   # clocks went back: a 25-hour day
@@ -462,9 +462,9 @@ def test_records_from_before_early_ends_go_on(clock):
              str(closing.id): record(closing, [*opened, "count", "note"], outcome=won, title="Bigger hands")}
     with open(FORUM_JSON, "w", encoding="utf-8") as f:
         json.dump({"schema": fv.SCHEMA, "settings": {}, "posts": posts}, f)
-    passes(client, T0, now=clock)
+    passes(client, T0, now=clock)                       # no check before the next midnight
     after = saved()["posts"]
-    assert after[str(ended.id)] == posts[str(ended.id)] and not ended.edits and not ended.messages
+    assert forum.counts == 0 and after[str(ended.id)] == {**posts[str(ended.id)], "day": "2026-11-01"} and not ended.edits and not ended.messages
     assert after[str(pinged.id)] == {**posts[str(pinged.id)], "day": "2026-11-01"} and not pinged.messages
     assert closing.locked and not closing.messages and after[str(closing.id)]["end"] == "closed"
     assert [m.content for m in client.results.sent] == [
