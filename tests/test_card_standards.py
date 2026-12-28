@@ -67,7 +67,7 @@ def test_badge_tags_are_the_fonts_glyphs():
     font = CLONE / "MDW/Fonts/stoogedings.ttf"
     glyphs = [n for n in TTFont(str(font)).getGlyphOrder() if n.startswith("badge_") and "." not in n]   # not .salt
     tags = {("-" + n[7:] if n.startswith("badge_m") else n[6:]).replace("_", "/") for n in glyphs if "_cost_" not in n}
-    assert tags == set(psd_edit.BADGE_TAGS) and len(psd_edit.BADGE_TAGS) == len(set(psd_edit.BADGE_TAGS)) == 1139
+    assert tags == set(psd_edit.BADGE_TAGS) and len(psd_edit.BADGE_TAGS) == len(set(psd_edit.BADGE_TAGS)) == 1140
     costs = {n for n in glyphs if "_cost_" in n}      # badge_cost_<kind>_<number, "." as "p">: one per number and kind
     kinds = {"point": "points", "brick": "bricks", "sp": "sp", "star point": "sp", "soul": "souls", "counter": "counters"}
     assert costs == {f"badge_cost_{kinds[w.lower().rstrip('s')]}_{n.replace('.', 'p')}"

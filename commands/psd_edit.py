@@ -214,6 +214,7 @@ def badge_tags() -> list:
     more = [f"{n}{kind}" for n in counts for kind in ("CD", "GCD", "U", "PG")]
     for cd in ("CD", "GCD"):
         more += [f"{a}/{b}{cd}" for b in counts for a in wide if "X" in (a, b) or int(a) <= int(b)]
+    more.append("P")                            # perpetual (owner 2026-12-28)
     seen = set(tags)
     return tags + [t for t in more if t not in seen and not seen.add(t)]
 

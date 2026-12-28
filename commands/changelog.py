@@ -37,7 +37,7 @@ FIELDS = ("name", "card_type", "stars", "subtype", "series", "subseries", "types
           "ability", "tags", "author", "note", "art", "hidden")
 # timing tags in ability text: the cooldown and uses tags (2026-10-21) and the older per-turn ones
 TAG_PATTERN = re_compile(r"\((?:-?\d+/\d+|\d+|X)?(?:GCD|CD|U|PGT|PG|PT)\)|\((?:FT)?E(?:\d+|X)G?T\)"
-                         r"|\((?:OYT|AAT|BOT|ENDT|BOGT|ENDGT|OFS|OS|OD|WOF)\)")
+                         r"|\((?:OYT|AAT|BOT|ENDT|BOGT|ENDGT|OFS|OS|OD|WOF|P)\)")
 COOLDOWN = re_compile(r"\((\d+)(G?CD)\)")              # one number: shorter is stronger
 USES = re_compile(r"\((\d+)U\)")                         # more is stronger
 KINDS = ("new", "changed", "art", "reparse", "moved", "renamed", "archived", "restored", "edited", "authors", "restore",

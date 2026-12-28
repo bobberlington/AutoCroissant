@@ -22,8 +22,8 @@ def _card(name="A", **kw):
 # Field changes and the verdict
 # ========================
 def test_tags_and_fields():
-    assert cl.tags_of("(1GCD)(2U)(OYT) Heal. (1.5 points) (E2T) (1/2CD) (FTE2T) (2PGT) (X)") == \
-        ["(1GCD)", "(2U)", "(OYT)", "(E2T)", "(1/2CD)", "(FTE2T)", "(2PGT)"]
+    assert cl.tags_of("(1GCD)(2U)(OYT) Heal. (1.5 points) (E2T) (1/2CD) (FTE2T) (2PGT) (X) (P)") == \
+        ["(1GCD)", "(2U)", "(OYT)", "(E2T)", "(1/2CD)", "(FTE2T)", "(2PGT)", "(P)"]
     fields = cl.fields_of(_card(display_name="Shown", stats=cm.CardStats(5, -1, 3, 4), creatures=[cm.CardStats(1, 2, 3, -1)]))
     assert fields["name"] == "Shown" and (fields["hp"], fields["def"]) == (5, None) and fields["creatures"] == [[1, 2, 3, None]]
     assert fields["tags"] == ["(1CD)"] and fields["hidden"] is False

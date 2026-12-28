@@ -56,8 +56,8 @@ SYNONYMS = {"damage": "dmg", "dmg": "damage", "defense": "def", "def": "defense"
             "pf": "primary field", "counter damage": "cdmg", "cdmg": "counter damage"}   # either finds both (rulebook)
 TIMINGS = {"on your turn": "oyt", "at any time": "aat", "beginning of turn": "bot", "end of turn": "endt",
            "beginning of global turn": "bogt", "end of global turn": "endgt", "on first summon": "ofs", "on summon": "os",
-           "on death": "od", "while on field": "wof"}   # a timing's words also find its tag
-SHORT = {"sp": "star points", **{tag: words for words, tag in TIMINGS.items()}}   # typed alone: a word (os, not 'cost')
+           "on death": "od", "while on field": "wof", "perpetual": "(p)"}   # a timing's words also find its tag
+SHORT = {"sp": "star points", **{tag: words for words, tag in TIMINGS.items() if tag != "(p)"}}   # typed alone: a word (os, not 'cost')
 AFTER_NUMBER = {"attack": "atk", "atk": "attack"}       # only after a number (+1 attack: +1 ATK); attack alone stays a word
 SYNONYM_WORDS = compile(r"\b(" + "|".join(sorted([*SYNONYMS, *TIMINGS], key=len, reverse=True))   # longest first
                         + "".join(r"|(?<=[\d%] )" + word for word in AFTER_NUMBER) + r")\b")
@@ -729,7 +729,7 @@ class CardRepository:
                 out.append(loose(part, hyphen=True))
                 continue
             other = SYNONYMS.get(part) or TIMINGS.get(part) or AFTER_NUMBER[part]
-            other = r"\b" + other + r"\b" if len(other) < len(part) else other      # dmg as a word, not in "admg"
+            other = escape(other) if other[0] == "(" else r"\b" + other + r"\b" if len(other) < len(part) else other      # dmg as a word, not in "admg"
             out.append("(?:" + part + "|" + other + ")")
         return "".join(out)
 

@@ -116,7 +116,7 @@ def test_website_synonyms_are_the_bots():
     js = (SITE_SRC / "site" / "assets" / "search.js").read_text(encoding="utf-8")
     for name in ("SYNONYMS", "TIMINGS", "AFTER_NUMBER"):
         table = re.search(rf"const {name} = \{{(.*?)\}};", js, re.S).group(1)
-        assert dict(re.findall(r'"?([a-z][a-z ]*)"?: "([a-z ]+)"', table)) == getattr(qc, name), name
+        assert dict(re.findall(r'"?([a-z][a-z ]*)"?: "([a-z() ]+)"', table)) == getattr(qc, name), name
 
 
 def test_timing_words_and_tags(tmp_path):
@@ -124,9 +124,11 @@ def test_timing_words_and_tags(tmp_path):
     name; the bot and the website alike."""
     cards = [dict(name="Kracko", type="creature", ability="(OD) Heal 2 HP."), dict(name="Imp", type="creature", ability="On death, lose 1 SP."),
              dict(name="Stew", type="item", ability="Food in this mode costs less."), dict(name="Blood Spear", type="item", ability="Throw it."),
-             dict(name="Totem", type="field", ability="(WOF) +1 SPD.")]
+             dict(name="Totem", type="field", ability="(WOF) +1 SPD."),
+             dict(name="Yin Yarn", type="creature", ability="(P) Assume a form (up to 2).")]
     rows = [("on death", {"Kracko", "Imp"}), ("od", {"Kracko", "Imp", "Blood Spear"}), ("while on field", {"Totem"}), ("os", set()),
-            ("sp", {"Imp", "Blood Spear"}), ("on death & heal", {"Kracko"})]
+            ("sp", {"Imp", "Blood Spear"}), ("on death & heal", {"Kracko"}),
+            ("perpetual", {"Yin Yarn"}), ("(p)", {"Yin Yarn"})]
     repo = _repo(cards)
     assert [_shown(repo, repo.ability_search_engine(q, near=False).index) for q, _ in rows] == [found for _, found in rows]
     assert _website(tmp_path, [q for q, _ in rows], cards) == [found for _, found in rows]

@@ -2212,7 +2212,7 @@ def test_icon_text_follows_the_fonts_spellings(parser):
     parsed = {"card": {"ability": "Deal 1 [fire] damage."}}
     assert pe.classify(parsed, {"ability": "Deal 1 [Fire] damage."}, parser=parser).redundant == ["ability"]
     assert pe.classify(parsed, {"ability": "Deal 1 [Fire] damage."}).jobs == {"ability": "Deal 1 [Fire] damage."}
-    assert len(pe.BADGE_TAGS) == 1139 and len(pe.COST_TAGS) == 682 and pe.BADGE_KEYS["action"] == "Action"
+    assert len(pe.BADGE_TAGS) == 1140 and len(pe.COST_TAGS) == 682 and pe.BADGE_KEYS["action"] == "Action"
 
 
 def test_icon_style_takes_the_commonest_size_first(parser, monkeypatch):
