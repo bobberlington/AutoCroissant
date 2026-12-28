@@ -1,51 +1,15 @@
 """The bot's environment (requirements-bot.txt, the jetson's venv): main.py's import closure, lazy imports included,
 never reaches the card toolchain, and every package it imports is pinned there."""
-import ast
 import re
 import sys
 from importlib.metadata import packages_distributions
 
 from conftest import REPO
+from scripts.gate import bot_closure, module_file
 
 TOOLCHAIN = {"psd_tools", "scipy", "fontTools", "uharfbuzz", "freetype", "aggdraw", "Cython", "cython", "setuptools"}
 TOOLCHAIN_DISTS = {"psd-tools", "scipy", "fonttools", "uharfbuzz", "freetype-py", "aggdraw", "cython", "setuptools"}
 LOCAL = {"config", "commands"}                  # config.py is per machine (untracked); commands/ is a namespace
-
-
-def _module(name: str):
-    path = REPO / (name.replace(".", "/") + ".py")
-    return path if path.is_file() else None
-
-
-def _imports(path, name: str):
-    """(module, line) of every import in the file, at any depth (lazy ones too), and import_module("...") and
-    __import__("...") calls."""
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Import):
-            yield from ((a.name, node.lineno) for a in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            base = ".".join(name.split(".")[:-node.level] + [node.module or ""]).strip(".") if node.level else node.module
-            yield base, node.lineno
-            yield from ((f"{base}.{a.name}", node.lineno) for a in node.names if _module(f"{base}.{a.name}"))
-        elif (isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant)
-              and getattr(node.func, "id", getattr(node.func, "attr", "")) in ("import_module", "__import__")):
-            yield node.args[0].value, node.lineno
-
-
-def bot_closure() -> tuple:
-    """({repo module: the import chain that reaches it}, {third-party top: [module:line]}) from main.py."""
-    chains, tops, todo = {"main": "main"}, {}, ["main"]
-    while todo:
-        name = todo.pop()
-        for target, line in _imports(_module(name), name):
-            top = target.split(".")[0]
-            if _module(target):
-                if target not in chains:
-                    chains[target] = f"{chains[name]} -> {target} ({name}:{line})"
-                    todo.append(target)
-            elif top not in LOCAL and top not in sys.stdlib_module_names and not _module(top):
-                tops.setdefault(top, []).append(f"{chains[name]} ({name}:{line})")
-    return chains, tops
 
 
 def _pins() -> dict:
@@ -56,7 +20,9 @@ def _pins() -> dict:
 
 
 def test_the_bot_never_reaches_the_card_toolchain():
-    chains, tops = bot_closure()
+    chains, tops = bot_closure(REPO)
+    tops = {top: where for top, where in tops.items()
+            if top not in LOCAL and top not in sys.stdlib_module_names and not module_file(REPO, top)}
     assert "commands.card_grid" in chains                   # only reached lazily (query_card's grid)
     reached = {top: where for top, where in tops.items() if top in TOOLCHAIN}
     assert not reached, "the bot's closure imports the card toolchain:\n" + "\n".join(
