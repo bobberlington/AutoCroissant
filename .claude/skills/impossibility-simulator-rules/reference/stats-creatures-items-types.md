@@ -79,7 +79,7 @@ Ability-summoned items come from the auxiliary items deck (04). Star points are 
 
 | Item type | Rule | Cards |
 |---|---|---|
-| HEALING ("food") [Heal] | heal creatures; not on machine creatures | 35 |
+| HEALING ("food") [Heal] | heal creatures; a machine gets half the healing (2026-12-28) | 35 |
 | ATTACK [Attack] | "do damage, and count as an attack" | 16 |
 | NEGATION [Negation] | "These items “Negate” something, taking it out of play" | 5 |
 | SUPPORT [Support] | "general use items with various effects" | 30 |
@@ -103,7 +103,7 @@ tokens mark "if a creature type changes" (04).
 
 | Type | Effect | Creatures |
 |---|---|---|
-| MACHINE | no food items; immune to Sickness, Plague, Poison | 50 |
+| MACHINE | eats food for half the healing, other effects unchanged (2026-12-28); immune to Sickness, Plague, Poison | 50 |
 | WIND | swap out/in for 1 less point | 25 |
 | ROCK | +1 Brick when mining | 22 |
 | PANDA | immune to Stuffed, Engorged | 25 |

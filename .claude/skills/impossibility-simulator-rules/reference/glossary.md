@@ -25,6 +25,7 @@ Source: the website chapters `TTSCardMaker/site/rulebook/NN-slug.md` (24 files, 
 | (ENDT) | End of turn | 🕐FORCED | 11 Automatic, 09 Phase 3 |
 | (BOGT) | Beginning of global turn | 🕐FORCED | 11 Automatic: "happen before anything else in the global turn" |
 | (ENDGT) | End of global turn | 🕐FORCED | 11 Automatic |
+| (P) | Perpetual (2026-12-28) | 🕐FORCED | 11: activates at (OS) and (BOGT), wears off at (ENDGT) and at (OS), before it activates again; replaced "(OS)/(BOGT)" |
 | (OFS) | On first summon | FORCED | 11 Life and death: cannot be negated or true negated, counts as (1PG); 22: true negation immunity |
 | (OS) | On summon | FORCED | 11 Life and death: "can happen an unlimited number of times" |
 | (OD) | On death | FORCED | 11 Life and death ("also forced"), 17 |
@@ -49,6 +50,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | creatures | "This game lives and breathes by them." Players use their creatures and items "to attack and protect" | 01 |
 | starting hand | one 5★, two 4★, three 3★, one 2★ creature; two 4★, three 3★, three 2★, two 1★ items | 03 |
 | starting resources | "Each team starts with 2 points, and 7 star points." | 03; 04 |
+| resources below 0 | "Points, SP and BRICKS can go below 0 when they are stolen or taken away in a similar way. The card does not need to say so. (Ex: Crystal Guardian)" (owner 2026-12-28) | 04 |
 | facedown items | 3 items, "placed one behind each slot"; "Only your side can see your "Facedown Items" while they're in the holders"; "can be used at any time" | 03; 04; 13 |
 | creature decks | "5 star Creatures are in the leftmost deck, 4 Stars are next, then 3 Stars, then 2 Stars." | 04 |
 | item decks | 4★ leftmost, then 3★, 2★, 1★ | 04 |
@@ -140,7 +142,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | selling items | "During your turn you can sell items for points equal to their star level. You can also sell items that are facedown at any time."; not if previously used | 13 |
 | random item draw | draw from a copy of the full deck until an eligible item is found | 13 |
 | item types | "the symbol are the top left of an item that dictate how the items work. These items types cannot be manipulated." | 14 |
-| HEALING ("food") | "these items heal creatures. May not be used on [machine]." | 14 |
+| HEALING ("food") | "these items heal creatures. [machine] can eat food, but only get half the healing from it (its other effects are unchanged)." | 14 |
 | ATTACK (item) | "These items do damage, and count as an attack when used." | 14 |
 | NEGATION (item) | "These items “Negate” something, taking it out of play." | 14 |
 | SUPPORT | "general use items with various effects" | 14 |
@@ -200,7 +202,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 
 | Type (icon file) | Effect |
 |---|---|
-| MACHINE (machine) | Cannot have food items be used on them. Immune to Sickness, Plague, Poison |
+| MACHINE (machine) | Can eat food, but only get half the healing from it (its other effects are unchanged). Immune to Sickness, Plague, Poison |
 | WIND (Wind; PSD layer "tornado") | Can swap out/in for 1 less point |
 | ROCK (rock) | +1 Brick when mining for Bricks |
 | PANDA (panda) | Immune to Stuffed, Engorged |

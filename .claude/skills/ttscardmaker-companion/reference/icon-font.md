@@ -17,7 +17,7 @@ Set the text in the **stoogedings** font in Photoshop. These ASCII sequences tur
 | `[fire:glow]`, `[fire:darkglow]` (branch work/glow-tokens, §1.8) | The color icon on a soft white or black halo, 0.3 em wide | `[fire]` |
 | `★` (U+2605) | The gold `star` icon | `[star]` |
 | A PUA character (U+E000–U+E05A) inserted from the Glyphs panel | That icon | `[name]` |
-| `(1GCD)`, `(1/2CD)`, `(OYT)`, `(Action)` and the other tags (1139 since 2026-11-03, §1.2), in any letter case | A colored pill badge, the tag's own one (`(1gcd)` draws (1GCD)); a cooldown's left end is its charge ring (2026-11-04, §1.2). The text is still what was typed | The text, unchanged (`(1gcd)` stays `(1gcd)`) |
+| `(1GCD)`, `(1/2CD)`, `(OYT)`, `(Action)` and the other tags (1140 since 2026-12-28, §1.2), in any letter case | A colored pill badge, the tag's own one (`(1gcd)` draws (1GCD)); a cooldown's left end is its charge ring (2026-11-04, §1.2). The text is still what was typed | The text, unchanged (`(1gcd)` stays `(1gcd)`) |
 | A badge or `[fire:sticker]` with **Stylistic Alternates** on (Character panel, OpenType; §1.9) | One colour, in the text color: a pill outline with solid letters; a thin outline round the `:tint` icon | Unchanged |
 
 Matching rules inside the font (build_stoogedings.py `spellings()` and the MARK lookup):
@@ -98,6 +98,7 @@ byte; only added or changed icons are drawn. Changing HOW icons or badges are dr
    Since 2026-10-22 the build pins the pure-Python packer (`font.cfg[USE_HARFBUZZ_REPACKER] = False`), so every venv
    gives the same bytes: both venvs rebuilt f6ce500's TTF exactly, and the any-case build identically. The write is
    atomic (`.tmp` + `os.replace`).
+   Bump `BUILD` in the script with every font that ships (since 2026-12-28, D24): it is the font's version (1.002), what Font Book and Windows show; the names never change (the PSDs know the font by them).
 4. Install: copy the TTF to `~/Library/Fonts/` (or open it in Font Book), replacing the old copy. Photoshop pitfalls
    are in §4. Keep the dev Mac's copy identical to the committed build (owner 2026-11-04; a built batch's check
    compares the commit's blob with `~/Library/Fonts`'s, §1.10). A badge change is a font rollout: card makers reinstall it and
