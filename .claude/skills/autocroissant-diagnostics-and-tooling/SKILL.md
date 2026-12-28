@@ -38,6 +38,6 @@ This file is the index. Read only the file you need from `reference/`, or grep t
 - **The stories behind the red flags** (removeprefix bug, whitespace saga, old_stats ballooning)
   → **autocroissant-failure-archaeology**.
 - **Whole-corpus parser regression checks** (old parser vs new parser on every PSD; sandboxed local
-  sweep) → **autocroissant-validation-and-qa** §4.1 (method A is scripted: `.claude/skills/autocroissant-diagnostics-and-tooling/scripts/optimization/parse_all_ns.py` + `compare.py`, table above).
+  sweep) → **autocroissant-validation-and-qa** §4.1 (method A is scripted: `.claude/skills/autocroissant-diagnostics-and-tooling/scripts/optimization/parse_all_ns.py` + `compare.py`, table in `reference/tools-overview.md`).
 - **First-principles analysis beyond these five tools** (API budgets, queue timing, designing a
   new experiment) → **autocroissant-analysis-toolkit**.

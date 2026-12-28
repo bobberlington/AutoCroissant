@@ -18,7 +18,7 @@ props without breaking the 769 PSDs that parse correctly today (777 cards, 2026-
 records, before batch B2's ~219 re-parses): 275 PSDs have text in stoogedings; the records' `icons` field reads
 `tokens` 45, `mixed` 230, `images` 470, `none` 68. The standardization batches did the migration (242 cards pushed
 2026-10-22, queue A, batch B2 7fd2aa30 on 2026-10-23). `icons` is the measure from now on: the 470 `images` cards (and
-the image half of the `mixed` ones) still rely on gap injection, so Options 2-3 below matter for them. Migrating a
+the image half of the `mixed` ones) still rely on gap injection, so Options 2-3 (`solutions-and-wrong-paths.md`) matter for them. Migrating a
 card is card-content work in TTSCardMaker (ttscardmaker-companion §5).
 
 **Success is MEASURED, never judged by eye.** Every phase ends at a gate with an expected number.

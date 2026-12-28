@@ -27,7 +27,7 @@ not in main: local mode was archived out of the bot, see below.)
   edits newer than the bot's last sweep (docs/BUGS_AND_IMPROVEMENTS.md D5), not effects of the fix.
 - Old parser vs new parser on all 813 PSDs: 0 differences.
 
-**Prediction vs measurement.** Option 1 below predicted Tier A would change only `timestamp`. The 61
+**Prediction vs measurement.** Option 1 (`solutions-and-wrong-paths.md`) predicted Tier A would change only `timestamp`. The 61
 extra rows broke that prediction, and the explanation (stale stats.pkl, proven by the old parser
 reproducing them) was found before promotion — the methodology working as intended. Lesson: Tier A's
 precondition "stats.pkl matches the clone" must be checked first, or an old-vs-new parser run

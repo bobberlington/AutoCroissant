@@ -92,7 +92,7 @@ DECREASE is attributed to your change on purpose. An increase = regression, full
 either your change broke extraction on some card, or it surfaced a real pre-existing
 problem; in the second case the finding is valuable but the change still doesn't promote
 until the new problem is understood and either fixed or explicitly accepted (with the
-baseline in this file updated in the same breath).
+baseline in this skill updated in the same breath).
 
 ### 4.1 The two regression methods used on 2026-10-19
 

@@ -23,7 +23,7 @@ Part of `autocroissant-change-control`; index and scope: `../SKILL.md`.
   first *invoked*, not at startup — so it survives a smoke test and dies in
   production. Keep rebind-then-decorator, one block per command.
 - **Adding a new `.txt`/`.csv`/`.log` file and assuming git tracks it.** The
-  gitignore globs (lines 48-51 as of 2026-11-12) silently exclude it (see the trap note above).
+  gitignore globs (lines 48-51 as of 2026-11-12) silently exclude it (see the trap note in `data-gate-and-never-commit.md`).
 - **Adding torch/diffusers or other AI deps to `requirements.txt`.** That breaks
   non-negotiable #4 (AI lives only on `archive/ai-generation`).
 - **Pushing a hand build to `data`** outside the Card sync fallback (DATA_BUILD_ACTION.md §13): Card sync is the one

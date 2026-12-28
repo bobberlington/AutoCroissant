@@ -68,4 +68,4 @@ Any ONE of the following, with no accepted explanation, means the change is reje
 
 The corresponding improvements (goldens fixed toward intended values, problem counts
 down, exclusion lists shorter) are how progress is measured — update the baselines in
-this file whenever one legitimately moves, with date and commit.
+this skill whenever one legitimately moves, with date and commit.

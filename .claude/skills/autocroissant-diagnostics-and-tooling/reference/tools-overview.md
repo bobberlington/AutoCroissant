@@ -32,7 +32,7 @@ their allow-list unpickler went with the rest of the pickle-era code on 2026-10-
 printed only by main.py (`print_token_status`), so scripts print none; the `| grep -v "Git token"`
 filters below are harmless leftovers. `dump_psd_layers.py` imports no
 bot code and prints no noise. WARNING: do not pipe `diff_stats.py` through grep when you need
-its exit code — the pipeline exit is grep's, not the script's (see the push gate below).
+its exit code — the pipeline exit is grep's, not the script's (see `card-data.md` §5).
 
 Golden outputs quoted below are dated snapshots (2026-07-11, some re-measured 2026-10-23) — the canonical current expected values
 live in **autocroissant-validation-and-qa §3**; if a golden output stops matching, check there
@@ -107,7 +107,7 @@ Conventions (match the existing five — read one before writing):
 4. Prefer re-driving REAL parser methods over copying their logic; where orchestration must be
    mirrored, add a MAINTENANCE NOTE naming the mirrored function (see gap_trace.py's docstring).
 5. `def main() -> int` + `sys.exit(main())`; document exit codes if callers branch on them.
-6. THEN update this SKILL.md: add a routing-table row, a per-tool section (purpose, invocation,
+6. THEN update this skill: add a routing-table row, a per-tool section (purpose, invocation,
    annotated output, failure modes, questions answered), and a provenance re-run line. A script
    without a section here does not exist as far as the skill library is concerned.
 

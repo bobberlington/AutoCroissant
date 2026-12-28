@@ -35,7 +35,7 @@ optimization pass.
    `use_local_timestamp`, the traversal lives on branch `archive/local-update-stats` (not in main, so the bot
    can't import it), and stored reminders naming them fail binding (the dropping shim was removed 2026-10-25). Revive it only
    after fixing the change signal.
-6. **(Gone 2026-10-25) Pickles-as-database implications** — see the section above; the card data's gates live in the
+6. **(Gone 2026-10-25) Pickles-as-database implications** — see "Why the card data is JSON" in `orientation.md`; the card data's gates live in the
    build (DATA_BUILD_ACTION.md §13) and its review in **autocroissant-change-control**.
 7. **`/pull` blocks the event loop.** `git_pull` is `async def` running blocking GitPython network
    calls directly on the loop (update_bot.py:30; `to_thread` passes coroutine functions through,

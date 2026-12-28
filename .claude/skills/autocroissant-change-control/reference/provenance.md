@@ -4,11 +4,11 @@ Part of `autocroissant-change-control`; index and scope: `../SKILL.md`.
 
 ## Provenance and maintenance
 
-All file:line references verified 2026-07-11 at commit 284d13c; the ones changed in this file
+All file:line references verified 2026-07-11 at commit 284d13c; the ones changed in this skill
 re-verified 2026-10-20 (HEAD 9fb3093). Line numbers drift;
 re-verify with the commands below (run from `/Users/michaelsrouji/Desktop/AutoCroissant`)
-before relying on any of them. If a check disagrees with this file, trust the check
-and update this file.
+before relying on any of them. If a check disagrees with this skill, trust the check
+and update this skill.
 
 | Fact | Re-verify with |
 |---|---|

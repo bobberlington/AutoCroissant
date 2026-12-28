@@ -27,7 +27,7 @@ count, run the row below on the current card data (`git -C ~/Desktop/TTSCardMake
 | Old rules | `ls ~/Desktop/TTSCardMaker/MDW/Old\ Rules/Rulebook/*.psd \| wc -l` (48; `MDW/Old Rules/README.md`) |
 | TTS save facts (data-facts §7) | copy `TTS/audit.py` from TTSCardMaker `843a4a99` (removed 2026-10-25: `git show 843a4a99:TTS/audit.py`) to a scratch folder, set `OUT` to that folder, `REPO` to the clone and `RULES` to `OUT/decks.json`, run it with `python3 -I` (it writes only to `OUT`); `TTS/AUDIT.md` (the 2026-10-20 run) is at `843a4a99` too |
 
-When a chapter changes: update this file (the section stating the rule, its citation, Known gaps). When cards change: after the Card sync data commit, rerun
+When a chapter changes: update this skill (the section stating the rule, its citation, Known gaps). When cards change: after the Card sync data commit, rerun
 tags.py, lines.py and mentions.py on its db/stats.json (or on the site's cards.json); refresh §3 and data-facts §4. If the ban list moves: update §2.
 
 2026-10-22: counts re-measured after the cooldown update (TTSCardMaker `73904dbd`). 2026-10-25: scripts read db/stats.json. 2026-11-01: restated from the chapters; the

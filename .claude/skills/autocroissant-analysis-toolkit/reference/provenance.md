@@ -31,10 +31,10 @@ line numbers (HEAD 9fb3093), and again after that day's optimization pass; the w
 | Problem card list (2026-10-23: none stored; full validation 1, Computer Virus) | the `c.problems` one-liner in Recipe 6 over `card_db.read_cards('origin/data', <TTSCardMaker clone>)`; `CardValidator.validate` over those cards with the fork venv |
 
 Line numbers drift with every edit to the card modules (`psd_parser.py`, `card_data.py`, `repo_traverser.py`, `card_models.py`, `psd_analyzer.py`) and `main.py` — trust the greps
-above over the numbers in this file. If `PSDParser._extract_from_layers` changes shape, gap_trace's
+above over the numbers in this skill. If `PSDParser._extract_from_layers` changes shape, gap_trace's
 mirror must be updated (see the MAINTENANCE NOTE in gap_trace.py itself). When a recipe's worked
 example stops reproducing, that is itself a finding: apply Recipe 3 to find out what changed, then
-update this file.
+update this skill.
 
 2026-10-20 (later): the profile and bench scripts cited in Recipe 5 moved from `~/Documents/ac-optimization/` to branch
 `docs/Finished/optimization-pass-2026-10-20/`.

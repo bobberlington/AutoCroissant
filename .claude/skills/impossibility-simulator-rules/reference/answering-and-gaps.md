@@ -3,7 +3,7 @@
 Part of `impossibility-simulator-rules`; index and scope: `../SKILL.md`.
 
 The game's rules live only in the website's chapters, `~/Desktop/TTSCardMaker/site/rulebook/NN-slug.md` (24 files:
-Contents + 23). They are the authority: quote them. This file was checked against them at TTSCardMaker `87797b2b` and later
+Contents + 23). They are the authority: quote them. This skill was checked against them at TTSCardMaker `87797b2b` and later
 (2026-11-01). A citation like (08) or (ch 08) is the chapter number. The Photoshop pages are history in `MDW/Old Rules/`
 (`Rulebook/` the 48 pages, `Very Old Rulebook/` the first rules). Where the chapters are silent or disagree this skill says
 so under "Known gaps and ambiguities"; never fill a gap by guessing. Use the rulebook's words only (creatures, minions,

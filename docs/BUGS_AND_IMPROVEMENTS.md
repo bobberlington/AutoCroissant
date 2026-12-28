@@ -97,7 +97,7 @@ Owner's stated ambitions (2026-07-11): **perfect extraction**, **AI that knows t
 
 ### 2.1 Perfect extraction (the active campaign)
 
-Executable plan with gates and expected numbers: `.claude/skills/autocroissant-psd-extraction-campaign/SKILL.md`.
+Executable plan with gates and expected numbers: `.claude/skills/autocroissant-psd-extraction-campaign/` (`SKILL.md` indexes `reference/`).
 Ranked menu:
 1. **Turn the 2026-10-19 regression checks into a reusable harness.** The `relpath` fix itself is done (Phase 0,
    2026-10-19). What's left is scripting the two checks that proved it: old parser vs new parser on every PSD, and

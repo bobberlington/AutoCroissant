@@ -12,7 +12,7 @@ certified baselines**. A change is safe when the numbers say so, and unsafe when
 moved without an explanation.
 
 **"Looks right" is not evidence; numbers are.** Every acceptance decision in this project
-reduces to comparing today's numbers against the certified baselines below.
+reduces to comparing today's numbers against the certified baselines (`problems-and-goldens.md`).
 
 Jargon used throughout (defined once):
 
@@ -24,7 +24,7 @@ Jargon used throughout (defined once):
 - **sandbox** — scratch copies (a `git archive` of the code, a scratch `db/` from `origin/data`) under
   `~/Documents/Tools/wt/scratch/`, where a build can write harmlessly.
 - **problem card** — a card for which the validator reports at least one problem string.
-  There are TWO distinct problem surfaces (pickled vs computed) — see below; conflating
+  There are TWO distinct problem surfaces (pickled vs computed) — see `problems-and-goldens.md` §2; conflating
   them produces wrong baselines.
 - **exclusion list** — a per-card allowlist inside `CardValidator` that silences a check
   for named cards. Registered debt against the owner's "perfect extraction" goal.
@@ -36,7 +36,7 @@ SCRIPTS=.claude/skills/autocroissant-diagnostics-and-tooling/scripts
 ```
 
 Safety notes that govern everything below: never publish a hand build to the `data` branch outside the Card sync
-fallback (scratch `db/` only — procedure below); the diagnostics scripts in `$SCRIPTS` are
+fallback (scratch `db/` only — procedure in `parser-acceptance.md` §4); the diagnostics scripts in `$SCRIPTS` are
 read-only and safe; `config.py` holds secrets — never print or commit it.
 
 ## 1. The evidence hierarchy (strongest → weakest)

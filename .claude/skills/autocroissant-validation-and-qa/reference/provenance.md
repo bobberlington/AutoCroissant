@@ -8,7 +8,7 @@ All facts verified 2026-07-11 directly against the working tree and by running t
 read-only diagnostics; the rows marked (2026-10-19) or (2026-10-20) were re-verified on that day against HEAD a7a4bb3 plus
 the uncommitted working tree. The section 4.1 numbers are as reported by the 2026-10-19 runs (their
 sandbox was not kept). Line numbers drift — re-find with the greps below. If any
-re-verification below disagrees with this file, the repo wins; update this file
+re-verification below disagrees with this skill, the repo wins; update this skill
 (baselines, counts, line numbers, dates) in the same change.
 
 | Volatile fact | Re-verify with (cwd = repo root) |

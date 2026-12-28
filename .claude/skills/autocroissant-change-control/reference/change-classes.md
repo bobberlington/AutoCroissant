@@ -3,7 +3,7 @@
 Part of `autocroissant-change-control`; index and scope: `../SKILL.md`.
 
 How changes get classified, gated, and shipped in this repo. AutoCroissant is a
-personal Discord bot with **no CI** (a short `README.md` since 2026-10-20) and only an offline pytest suite (`tests/`) — the rules below are the
+personal Discord bot with **no CI** (a short `README.md` since 2026-10-20) and only an offline pytest suite (`tests/`) — the rules in this skill are the
 real safety system, and every one of them exists because something broke.
 Facts and line numbers verified 2026-07-11 (repo at commit 284d13c, 192 commits); re-verified 2026-10-20
 (HEAD 9fb3093, 207 commits), after that day's optimization pass (working tree on 167f30a), and on 2026-10-23
