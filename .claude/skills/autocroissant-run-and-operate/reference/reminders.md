@@ -25,7 +25,7 @@ gone." when it fired or was deleted elsewhere). It closes after 10 idle minutes;
 Since 2026-11-10 the proposal forum's open posts show among them (§13), read-only: "Proposal forum · <title>", the
 post's link, its vote ping (until done) and close times; Reschedule, Turn off and Delete are disabled (settings stay in
 `/forum_votes`). None while the votes are off, or in another server. A post a person closed (as last seen) is left
-out here and in `/forum_votes`' "Open posts" count.
+out here and in `/forum_votes`' "Open posts" count. An early end (§13) can come before the times shown.
 
 ### /set_reminder (admin only, main.py:238; the gate at :252; the panel's New does the same)
 

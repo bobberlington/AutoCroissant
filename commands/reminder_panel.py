@@ -25,7 +25,8 @@ COLORS = {"on": Color.green(), "off": Color.light_grey(), "problem": Color.red()
 PAGE_PREV, PAGE_NEXT = "page:-1", "page:+1"
 CLOSED = "Closed. Run /reminders again."
 FORUM_NOTE = (f"Read-only: the proposal forum runs these on its own (vote ping {forum.PING_AFTER.days} days after the "
-              f"post, close at {forum.CLOSE_AFTER.days}). Settings: /forum_votes.")
+              f"post, close at {forum.CLOSE_AFTER.days}, or at a midnight Pacific once over half of the "
+              "developers voted the same). Settings: /forum_votes.")
 _forum_failed = False                           # forum.upcoming raised once (logged): its steps left out
 
 

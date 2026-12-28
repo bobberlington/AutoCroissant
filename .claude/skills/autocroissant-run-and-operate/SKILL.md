@@ -35,7 +35,7 @@ This file is the index. Read only the file you need from `reference/`, or grep t
 | `files-admin-emojis.md` | 9 KB | §8, 10, 11 | where files land, guild admin commands, /sync_emojis |
 | `reminders.md` | 9 KB | §9 | /reminders, /set_reminder, permissions, reminder.json |
 | `card-data-sync.md` | 11 KB | §12 | card_data/, how the bot syncs the data branch |
-| `forum-votes.md` | 3 KB | §13 | the proposal forum, /forum_votes |
+| `forum-votes.md` | 5 KB | §13 | the proposal forum, /forum_votes |
 | `provenance.md` | 18 KB | Provenance and maintenance | re-verifying a fact after editing this skill |
 
 ## When NOT to use this skill

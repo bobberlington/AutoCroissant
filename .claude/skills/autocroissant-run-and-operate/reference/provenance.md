@@ -176,3 +176,5 @@ cancel-by-hand timeouts (check 60, checks 40).
 2026-11-23 (wrap-1122): §7 Card checks: 2026-11-22 counts (0 name), the records' `unredrawable` and what the fork
 draws since `cards-20261122` and `cards-20261123` (Reduce Noise, unredrawable 0); psd_details version 15. Checked at
 AC 541feb9c, TC 25077c28, data b954baaf, fork baa9a901.
+
+2026-12-28 (forum-1228): §13 early ends by the developers' majority after each midnight Pacific; no :abstain: from the bot.

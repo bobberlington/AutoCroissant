@@ -18,7 +18,8 @@ general_commands = {
     "/get_channel_messages <guild_id> <channel_id> [limit]": "Lists a channel's recent messages (admin).",
     "/react <reactions> [message_id]":       "Adds reactions to a message (default: the latest).",
     "/forum_votes [enabled] [forum] [role] [results]": "Shows or sets the proposal forum's votes: on/off, the forum, the "
-                                             "role asked to vote, the results channel (admin).",
+                                             "developers' role (asked to vote on day 6; over half of it ends a "
+                                             "vote early), the results channel (admin).",
 }
 
 text_commands = {

@@ -67,12 +67,12 @@ part (`journalctl -u autocroissant | grep "Forum votes"` on the jetson).
 | "post N: reactions failed: HTTPException: 400 ... (error code: 30010)" (or another 4xx) | The post's first message | Discord refused for good (here: 20 different reactions already) | None needed: that part is skipped, the ping and the close still run |
 | "the forum N's archived posts can't be read (again next pass)" | The bot's Read Message History in the forum; Discord's status | A refusal or a Discord outage at the start | Asked again every pass; the archived open posts are included once it works |
 | "the forum N has no tag \"Closing Soon\"" | The forum's tags (any case) | The tag is missing; never made by the bot | Add the tag in the forum's settings |
-| No :abstain: reaction, "no :abstain: emoji ..." | The server's emojis and the bot's application emojis | No emoji named abstain | Add one; the next post gets it |
+| Over half of the developers voted the same, but the post stays open | The time; "post N: the developers' votes can't be read" in the journal; the post's `day` in `forum_votes.json`; who holds the role | Checked once a day, after midnight Pacific; a voter without the role; 👎 tied with another reaction; Discord refused the role's member count | Run-and-operate §13, Early end; day 7 closes it at the latest |
 | The ping showed but nobody was notified, "the role N can't be pinged" | The role's "Allow anyone to @mention" | Role not mentionable and the bot lacks Mention All Roles | Either setting |
 | A post was never closed | `forum_votes.json`: its `end` | Given Closed, or locked and archived, by a person before day 7 (dropped), or deleted | By design |
 | A deleted post still in `forum_votes.json` or /reminders | "post N was deleted: dropped" in the journal; "post N can't be checked (kept)" | Discord did not answer Unknown Channel (rate limit, 5xx, Forbidden): kept on purpose | Asked again every hour; never hand-edit the file with the bot running |
 | "post N is locked: its steps wait until it is unlocked" | The post | A person locked it (not archived, no Closed) | Unlock it: its overdue steps run at the next pass |
-| Each post has 2 of every 👍 👎 :abstain: from the bots, or "👍 and 👎, tied (1 each)" with no real votes | Which bots reacted | A second bot identity runs the votes in the server | Turn the votes off on that machine (run-and-operate §13) |
+| Each post has 2 of every 👍 👎 from the bots, or "👍 and 👎, tied (1 each)" with no real votes | Which bots reacted | A second bot identity runs the votes in the server | Turn the votes off on that machine (run-and-operate §13) |
 | "✗ Forum votes are off: forum_votes.json can't be read" | The file | A hand edit broke it; left untouched on purpose | Fix it or move it aside, restart |
 
 ---

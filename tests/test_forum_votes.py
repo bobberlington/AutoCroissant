@@ -1,4 +1,4 @@
-"""forum_votes (owner 2026-11-09): the proposal forum's steps against a fake forum, its posts and a clock."""
+"""forum_votes (owner 2026-11-09, early ends 2026-12-28): the proposal forum's steps against a fake forum, its posts and a clock."""
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
@@ -6,7 +6,7 @@ from itertools import count
 from types import SimpleNamespace
 
 import pytest
-from discord import ChannelType, Forbidden, HTTPException, NotFound
+from discord import ChannelType, Forbidden, HTTPException, NotFound, Object
 from discord.ui import Button
 
 import commands.analytics as rem
@@ -17,8 +17,10 @@ from global_config import FORUM_JSON
 
 T0 = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
 BOT, PERSON, OTHER_BOT = 99, 7, 98
+DEVS = list(range(1, 10))                               # the 9 people with the role (the bot has it too)
 FORUM, ROLE, RESULTS, OTHER = 1569539619471499324, 546427268751294475, 1087579710428565526, 1087579710428565999
 DAY6, DAY7 = T0 + timedelta(days=6, minutes=1), T0 + timedelta(days=7, minutes=1)
+OUTSIDER, LEFT = 50, 51                                 # a voter without the role, one who left the server
 _ids = count(1000)
 
 
@@ -43,8 +45,14 @@ class Emoji:
 
 
 class Reaction:
-    def __init__(self, emoji, count, me=False):
-        self.emoji, self.count, self.me = emoji, count, me
+    burst_count = 0
+
+    def __init__(self, emoji, count, me=False, by=()):
+        self.emoji, self.count, self.me, self.by = emoji, count, me, list(by)
+
+    async def users(self, type=None):
+        for user_id in self.by + [BOT] * self.me:
+            yield SimpleNamespace(id=user_id, bot=user_id in (BOT, OTHER_BOT))
 
 
 class Message:
@@ -68,12 +76,14 @@ class Starter:
         elif not found.me:
             found.count, found.me = found.count + 1, True
 
-    def vote(self, emoji, n):
+    def vote(self, emoji, n=0, by=()):
+        """n votes of nobody known, or one of each user in by."""
         found = next((r for r in self.reactions if str(r.emoji) == str(emoji)), None)
         if found is None:
-            self.reactions.append(Reaction(emoji, n))
-        else:
-            found.count += n
+            found = Reaction(emoji, 0)
+            self.reactions.append(found)
+        found.count += n + len(by)
+        found.by += by
 
 
 class Thread:
@@ -137,14 +147,26 @@ class Thread:
 class Forum:
     type = ChannelType.forum
 
-    def __init__(self, names=("Open", "Closing Soon", "Closed", "Idea", "Cards", "Rules"), emojis=(Emoji(77, "abstain"),)):
+    def __init__(self, names=("Open", "Closing Soon", "Closed", "Idea", "Cards", "Rules"), developers=9):
         self.id, self.available_tags = FORUM, [Tag(i + 1, n) for i, n in enumerate(names)]
-        self.guild = SimpleNamespace(id=1, emojis=list(emojis), fetch_emojis=self._emojis)
+        self.developers, self.asked, self.counts, self.failing = DEVS[:developers], [], 0, None
+        role = SimpleNamespace(id=ROLE, mentionable=True, members=[SimpleNamespace(id=BOT, bot=True)])
+        self.guild = SimpleNamespace(id=1, get_role={ROLE: role}.get, role_member_counts=self._counts,
+                                     fetch_member=self._member)
         self.threads, self.archived = [], []
         self.flags = SimpleNamespace(require_tag=False)
 
-    async def _emojis(self):
-        return list(self.guild.emojis)
+    async def _counts(self):
+        self.counts += 1
+        if self.failing:
+            raise self.failing
+        return {Object(5): 40, Object(ROLE): len(self.developers) + 1}
+
+    async def _member(self, user_id):
+        self.asked.append(user_id)
+        if user_id == LEFT:
+            raise _error(NotFound, 404, 10007, "Unknown Member")
+        return SimpleNamespace(roles=[SimpleNamespace(id=ROLE if user_id in self.developers else 5)])
 
     def tag(self, name):
         return next(t for t in self.available_tags if t.name == name)
@@ -173,8 +195,8 @@ class Channel:
 
 
 class Client:
-    def __init__(self, forum, app_emojis=()):
-        self.user, self.forum, self.results, self.app_emojis = SimpleNamespace(id=BOT), forum, Channel(), list(app_emojis)
+    def __init__(self, forum):
+        self.user, self.forum, self.results = SimpleNamespace(id=BOT), forum, Channel()
         self.guilds = [SimpleNamespace(get_role=lambda role_id: object() if role_id == ROLE else None)]
 
     def get_channel(self, channel_id):              # the gateway's cache: active posts only
@@ -188,9 +210,6 @@ class Client:
             raise _error(NotFound, 404, 10003, "Unknown Channel")
         return found
 
-    async def fetch_application_emojis(self):
-        return list(self.app_emojis)
-
 
 # ========================
 # Fixtures and helpers
@@ -199,7 +218,7 @@ class Client:
 def clock(monkeypatch):
     """A fresh module (no file, nothing logged) and a clock the test moves."""
     restart(monkeypatch)
-    for name in ("_settings", "_posts", "_logged", "_abstain"):
+    for name in ("_settings", "_posts", "_logged"):
         monkeypatch.setattr(fv, name, type(getattr(fv, name))())
     monkeypatch.setattr(fv, "STARTER_WAIT", 0)
     now = [T0]
@@ -252,7 +271,7 @@ def test_new_post_opened_other_forum_and_off_ignored(clock):
         await fv.run_pass(client)
         return late
     late = asyncio.run(go())
-    assert post.tags == ["Open"] and [str(r.emoji) for r in post.starter.reactions] == ["👍", "👎", "<:abstain:77>"]
+    assert post.tags == ["Open"] and [str(r.emoji) for r in post.starter.reactions] == ["👍", "👎"]
     assert all(r.me and r.count == 1 for r in post.starter.reactions)
     assert elsewhere.tags == late.tags == [] and not elsewhere.starter.reactions and not late.starter.reactions
     assert saved()["posts"][str(post.id)]["done"] == ["open tag", "reactions"] and set(saved()["posts"]) == {str(post.id)}
@@ -329,6 +348,129 @@ def test_day7_notes_announces_a_winner_swaps_tags_locks(clock, votes, note, anno
     assert saved()["posts"][str(post.id)]["end"] == "closed"
 
 
+@pytest.mark.parametrize("developers, votes, expected, asked", [
+    (9, [("👍", DEVS[:5])], (["👍"], 5), 5),
+    (9, [("👍", DEVS[:4])], ([], 0), 0),                    # can't pass half: nobody looked up
+    (8, [("👎", DEVS[:4] + [OUTSIDER])], ([], 0), 5),       # half is not over half
+    (8, [("👎", DEVS[:5])], (["👎"], 5), 5),
+    (9, [("👍", DEVS[:4] + [OUTSIDER, LEFT, OTHER_BOT])], ([], 0), 6),
+    (9, [("👍", DEVS[:3]), ("👍🏽", DEVS[2:5])], (["👍"], 5), 5),
+    (9, [("👍", DEVS[:3]), ("👍🏽", DEVS[:3])], ([], 0), 3),   # one person, two skin tones: one vote
+    (9, [("👍", DEVS[:6]), ("👎", DEVS[4:])], (["👍"], 6), 9),
+    (9, [("👍", DEVS[:5]), ("👎", DEVS[4:])], ([], 0), 9),   # 👎 tied with another: not decided
+    (9, [("👍", DEVS[:5]), ("🎉", DEVS[:5])], (["👍", "🎉"], 5), 5),
+    (9, [(Emoji(77, "abstain"), DEVS)], ([], 0), 0),
+    (0, [("👍", [OUTSIDER])], ([], 0), 1),                  # nobody has the role
+])
+def test_over_half_of_the_developers(developers, votes, expected, asked):
+    forum = Forum(developers=developers)
+    post = Thread(forum, T0)
+
+    async def go():
+        for emoji in ("👍", "👎"):
+            await post.starter.add_reaction(emoji)
+        for emoji, by in votes:
+            post.starter.vote(emoji, by=by)
+        return await fv.majority(post.starter.reactions, fv.Developers(forum.guild, ROLE))
+    assert asyncio.run(go()) == expected and len(forum.asked) == asked
+
+
+def test_checked_once_after_each_pacific_midnight(clock, monkeypatch, capsys):
+    forum = Forum()
+    client = Client(forum)
+    post = Thread(forum, datetime(2026, 11, 1, 6, 30, tzinfo=timezone.utc))   # Oct 31, 23:30 PDT
+
+    def at(day, hour, minute=1):                        # (checks so far, the last day checked) after a pass then
+        passes(client, datetime(2026, 11, day, hour, minute, tzinfo=timezone.utc), now=clock)
+        return forum.counts, saved()["posts"][str(post.id)].get("day")
+    assert at(1, 6, 59) == (0, None)
+    assert at(1, 7) == at(1, 7, 6) == (1, "2026-11-01")
+    restart(monkeypatch)
+    assert at(1, 12) == at(2, 7, 59) == (1, "2026-11-01")   # clocks went back: a 25-hour day
+    assert at(2, 8) == (2, "2026-11-02")
+    restart(monkeypatch)                                # off for two nights: made up once
+    assert at(4, 20) == at(4, 21) == (3, "2026-11-04")
+    post.locked = True                                  # locked by a person: made up once unlocked
+    assert at(5, 8) == (3, "2026-11-04")
+    post.locked = False
+    assert at(5, 9) == (4, "2026-11-05")
+    forum.failing = _error(HTTPException, 503, 0, "Service Unavailable")
+    assert at(6, 8) == (5, "2026-11-05")                # may pass: again next pass
+    forum.failing = _error(Forbidden, 403, 50013, "Missing Permissions")
+    assert at(6, 8, 6) == at(6, 8, 11) == (6, "2026-11-06")   # won't pass today
+    assert capsys.readouterr().out.count(f"post {post.id}: the developers' votes can't be read") == 1
+    assert not post.locked and post.tags == ["Open"]
+
+
+@pytest.mark.parametrize("emoji, midnight, announced", [
+    ("👍", datetime(2026, 11, 2, 8, 1, tzinfo=timezone.utc), True),
+    ("👎", datetime(2026, 11, 8, 8, 1, tzinfo=timezone.utc), False),   # day 6 passed offline: no ping either
+])
+def test_early_end_closes_once_across_a_restart(clock, monkeypatch, emoji, midnight, announced):
+    forum = Forum()
+    client = Client(forum)
+    post = Thread(forum, T0, tags=("Idea",))
+    passes(client, T0, now=clock)
+    post.starter.vote(emoji, by=DEVS[:5])
+    post.starter.vote("🎉", 7)                          # more votes, but nobody's with the role
+    passes(client, T0 + timedelta(hours=10), now=clock)
+    assert post.tags == ["Idea", "Open"] and not post.messages   # not before the day ends
+    send, tried = post.send, []
+
+    async def down(content, **kwargs):                  # the close stops at its note, then the bot restarts
+        tried.append(content)
+        raise _error(HTTPException, 503, 0, "Service Unavailable")
+    post.send = down
+    passes(client, midnight, now=clock)
+    assert not post.locked and fv.upcoming(client) == []
+    restart(monkeypatch)
+    post.send = send
+    post.starter.reactions.clear()                      # decided already
+    passes(client, midnight + timedelta(minutes=5), DAY7, now=clock)
+    text = f"Ended early: over half of the developers voted {emoji} (5 of 9)."
+    assert contents(post) == tried == [f"Voting is closed. {text}"]
+    assert [m.content for m in client.results.sent] == [f"{text} {post.jump_url}\n> Please change this."] * announced
+    assert post.tags == ["Idea", "Closed"] and post.locked and post.archived
+    assert saved()["posts"][str(post.id)]["end"] == "closed"
+
+
+def test_a_post_past_day7_closes_by_everyones_votes(clock):
+    forum = Forum()
+    client = Client(forum)
+    post = Thread(forum, T0)
+    passes(client, T0, now=clock)
+    post.starter.vote("👎", by=DEVS[:5])
+    post.starter.vote("👍", 6)
+    passes(client, DAY7, now=clock)                     # off since day 0
+    assert contents(post)[1:] == ["Voting is closed. Most votes: 👍 (6)."] and forum.counts == 0
+    assert post.locked and len(client.results.sent) == 1
+
+
+def test_records_from_before_early_ends_go_on(clock):
+    forum = Forum()
+    client = Client(forum)
+    ended, pinged, closing = (Thread(forum, T0 - timedelta(days=n)) for n in (20, 6.5, 8))
+    opened = ["open tag", "reactions", "ping", "closing tag"]
+
+    def record(post, done, **more):
+        return {"forum": str(FORUM), "created": post.created_at.isoformat(), "done": done, "outcome": None, "end": None,
+                **more}
+    won = {"text": "Most votes: 👍 (4).", "announce": True}
+    posts = {str(ended.id): record(ended, [*opened, "count", "note", "winner", "closed tags", "lock"], outcome=won,
+                                   end="closed"),
+             str(pinged.id): record(pinged, opened),
+             str(closing.id): record(closing, [*opened, "count", "note"], outcome=won, title="Bigger hands")}
+    with open(FORUM_JSON, "w", encoding="utf-8") as f:
+        json.dump({"schema": fv.SCHEMA, "settings": {}, "posts": posts}, f)
+    passes(client, T0, now=clock)
+    after = saved()["posts"]
+    assert after[str(ended.id)] == posts[str(ended.id)] and not ended.edits and not ended.messages
+    assert after[str(pinged.id)] == {**posts[str(pinged.id)], "day": "2026-11-01"} and not pinged.messages
+    assert closing.locked and not closing.messages and after[str(closing.id)]["end"] == "closed"
+    assert [m.content for m in client.results.sent] == [
+        f"Most votes: 👍 (4). {closing.jump_url}\n> Please change this."]
+
+
 def test_existing_posts_on_enable_overdue_steps_in_order(clock):
     forum = Forum()
     client = Client(forum)
@@ -339,7 +481,7 @@ def test_existing_posts_on_enable_overdue_steps_in_order(clock):
     closed = Thread(forum, T0 - timedelta(days=2), tags=("Closed",), archived=True)
     held = Thread(forum, T0 - timedelta(days=3), locked=True)
     reacted = Thread(forum, T0 - timedelta(days=1), tags=("Open",), archived=True)   # nothing to add: left archived
-    reacted.starter.reactions = [Reaction(e, 1, True) for e in ("👍", "👎", Emoji(77, "abstain"))]
+    reacted.starter.reactions = [Reaction(e, 1, True) for e in ("👍", "👎")]
     inter = SimpleNamespace(channel_id=5)
 
     async def go():
@@ -353,33 +495,24 @@ def test_existing_posts_on_enable_overdue_steps_in_order(clock):
     assert contents(old) == [f"<@&{ROLE}> please vote on this change. Voting closes now.",
                              "Voting is closed. Most votes: 👍 (2)."]
     assert old.locked and old.tags == ["Closed"] and len(client.results.sent) == 1
-    assert sleeping.tags == ["Cards", "Open"] and not sleeping.archived and len(sleeping.starter.reactions) == 3
+    assert sleeping.tags == ["Cards", "Open"] and not sleeping.archived and len(sleeping.starter.reactions) == 2
     assert not any(t.edits or t.starter.reactions or t.messages for t in (locked, closed, held))
-    assert reacted.archived and not reacted.edits and len(reacted.starter.reactions) == 3
+    assert reacted.archived and not reacted.edits and len(reacted.starter.reactions) == 2
     assert set(saved()["posts"]) == {str(old.id), str(sleeping.id), str(held.id), str(reacted.id)}   # held waits
     assert saved()["settings"] == {"enabled": True}
 
 
 def test_missing_tags_and_the_five_tag_limit(clock, capsys):
-    forum = Forum(names=("Open", "Closed", "A", "B", "C", "D"), emojis=())
-    client = Client(forum)                              # no :abstain: anywhere: 👍 👎 only
+    forum = Forum(names=("Open", "Closed", "A", "B", "C", "D"))
+    client = Client(forum)
     full = Thread(forum, T0, tags=("Open", "A", "B", "C", "D"))
     other = Thread(forum, T0)
     passes(client, T0, DAY6, DAY6 + timedelta(minutes=5), now=clock)
     assert full.tags == ["Open", "A", "B", "C", "D"] and other.tags == ["Open"] and len(other.messages) == 1
-    assert [str(r.emoji) for r in other.starter.reactions] == ["👍", "👎"]
     passes(client, DAY7, now=clock)
     assert full.tags == ["A", "B", "C", "D", "Closed"] and other.tags == ["Closed"] and full.locked
     out = capsys.readouterr().out
-    assert out.count('has no tag "Closing Soon"') == 1 and out.count("no :abstain: emoji") == 1
-
-
-def test_abstain_from_the_bots_own_emojis(clock):
-    forum = Forum(emojis=(Emoji(3, "party"),))
-    client = Client(forum, app_emojis=(Emoji(88, "abstain"),))
-    post = Thread(forum, T0)
-    passes(client, T0, now=clock)
-    assert [str(r.emoji) for r in post.starter.reactions] == ["👍", "👎", "<:abstain:88>"]
+    assert out.count('has no tag "Closing Soon"') == 1
 
 
 def test_five_tags_skip_closing_soon_then_make_room_for_closed(clock, capsys):
@@ -552,7 +685,7 @@ def test_refused_tags_and_lock_wait_then_close_once_allowed(clock, capsys):
     post.refuse = {"access"}
     passes(client, T0, T0 + timedelta(minutes=5), DAY6, DAY7, DAY7 + timedelta(minutes=5), now=clock)
     out = capsys.readouterr().out
-    assert post.tags == [] and len(post.starter.reactions) == 3 and len(post.messages) == 2 and not post.locked
+    assert post.tags == [] and len(post.starter.reactions) == 2 and len(post.messages) == 2 and not post.locked
     for part in ("open tag", "closing tag", "closed tags", "lock"):
         assert out.count(f"post {post.id}: {part} waits (Forbidden") == 1, part
     entry = saved()["posts"][str(post.id)]
@@ -624,7 +757,7 @@ def test_a_failed_listing_or_a_lasting_4xx_never_stalls_a_post(clock, capsys):
         raise _error(HTTPException, 400, 30010, "Maximum number of reactions (20)")
     forum.archived_threads, full.starter.add_reaction = flaky, limit_reached
     passes(client, T0, T0 + timedelta(minutes=5), DAY6, DAY7, now=clock)
-    assert asleep.tags == ["Closed"] and len(asleep.starter.reactions) == 3 and len(asleep.messages) == 2
+    assert asleep.tags == ["Closed"] and len(asleep.starter.reactions) == 2 and len(asleep.messages) == 2
     assert contents(full) == [f"<@&{ROLE}> please vote on this change. Voting closes in 24 hours.",
                               "Voting is closed. No votes."] and full.tags == ["Closed"] and full.locked
     out = capsys.readouterr().out

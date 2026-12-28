@@ -1,20 +1,26 @@
 """
 The proposal forum's votes (owner 2026-11-09). In the watched forum every post gets the tag Open and the
-reactions 👍 👎 :abstain: when it is made (or found open); 6 days later the bot asks the role to vote and adds
-Closing Soon; at 7 days it posts the outcome (the reaction with the most votes, :abstain: aside), sends a won post's
-outcome, link and proposal text (its first message, quoted) to the results channel (never when 👎 is among the top, or
-nobody voted), swaps the tags for Closed, then locks and archives the post.
+reactions 👍 👎 when it is made (or found open); 6 days later the bot asks the role to vote and adds Closing Soon; at 7
+days it posts the outcome (the reaction with the most votes, a person's :abstain: aside), sends a won post's outcome,
+link and proposal text (its first message, quoted) to the results channel (never when 👎 is among the top, or nobody
+voted), swaps the tags for Closed, then locks and archives the post.
+
+An early end (owner 2026-12-28): on the first pass after each midnight Pacific, a post made before it closes the same
+way, without the day-6 step, if over half of the developers (the role's members, less the bots known to hold it) have
+one reaction: 👎 too, never :abstain:. Only voters holding the role count here; the reaction with the most of them
+decides, and 👎 tied with another leaves the post open. A post at day 7 closes by day 7's count.
 
 An async worker like type_emojis: Discord is awaited on the event loop, the JSON written in a thread. main runs
 run_pass every PASS_MINUTES, post_created on on_thread_create and post_deleted on on_raw_thread_delete; /forum_votes
 shows or sets the settings; /reminders lists the open posts' next steps (upcoming, read-only). FORUM_JSON
-(gitignored, per machine) holds the settings and the parts done per post, so a restart never repeats one; the ping and
-the note also look for a bot's message in the post first, the winner message in the results channel (a
-lost file, a restart mid-close). A tag change, lock or archive needs Manage Threads in the forum: without it (or when
+(gitignored, per machine) holds the settings and, per post, the parts done and the last day checked for an early end,
+so a restart never repeats one, and a night offline or a check that failed in a way that may pass is made up on a later
+pass; the ping and the note also look for a bot's message in the post first, the winner message in the results channel
+(a lost file, a restart mid-close). A tag change, lock or archive needs Manage Threads in the forum: without it (or when
 Discord refuses one) that part waits, logged once, and is tried again every pass (never recorded as done); a tag that
-is moot by day 7 (Open, Closing Soon) is skipped. A post a person locks waits until unlocked. A deleted post is dropped
-at once (the delete event), else by the check of the open posts at the start and every RECHECK (only Discord's Unknown
-Channel).
+is moot by the close (Open, Closing Soon) is skipped. A post a person locks waits until unlocked. A deleted post is
+dropped at once (the delete event), else by the check of the open posts at the start and every RECHECK (only Discord's
+Unknown Channel).
 """
 from asyncio import Lock, sleep, to_thread
 from datetime import datetime, timedelta, timezone
@@ -26,10 +32,11 @@ from traceback import format_exc
 from typing import Optional
 
 from aiohttp import ClientError
-from discord import AllowedMentions, ChannelType, Forbidden, HTTPException, Interaction, NotFound, Object
+from discord import (AllowedMentions, ChannelType, Forbidden, HTTPException, Interaction, NotFound, Object,
+                     ReactionType)
 from discord.utils import snowflake_time
 
-from global_config import FORUM_ID, FORUM_JSON, FORUM_RESULTS_ID, FORUM_ROLE_ID, FORUM_VOTES_ON
+from global_config import FORUM_ID, FORUM_JSON, FORUM_RESULTS_ID, FORUM_ROLE_ID, FORUM_VOTES_ON, TIMEZONE
 from commands.utils import queue_command, queue_message
 
 # ========================
@@ -39,7 +46,8 @@ PASS_MINUTES = 5                            # main's loop: how often due steps r
 PING_AFTER = timedelta(days=6)              # the role is asked to vote
 CLOSE_AFTER = timedelta(days=7)             # voting closes
 OPEN, SOON, CLOSED = "Open", "Closing Soon", "Closed"   # forum tags, matched by name in any case
-UP, DOWN, ABSTAIN = "👍", "👎", "abstain"    # the reactions (:abstain: is a custom emoji, found by name)
+UP, DOWN = "👍", "👎"                        # the bot's reactions
+ABSTAIN = "abstain"                         # a custom emoji people may add, by name: never a vote
 MAX_TAGS = 5                                # Discord's limit of tags on a post
 HISTORY = 50                                # recent messages searched for a bot's ping, note or winner message
 LIMIT = 1900                                # characters: under Discord's 2,000 per message (emoji may count double)
@@ -62,7 +70,8 @@ STEPS = {"open": ("open tag", "reactions"),                     # a step's parts
 # Global State
 # ========================
 _settings: dict = {}            # what /forum_votes set (else DEFAULTS)
-_posts: dict = {}               # thread id (str) -> {"forum", "created", "title", "done": [parts], "outcome", "end"}
+_posts: dict = {}               # thread id (str) -> {"forum", "created", "title", "done": [parts], "outcome", "end",
+#                                 "day": last day checked for an early end, "early": True once it ends early}
 _loaded = False
 _load_error = None              # FORUM_JSON can't be read: votes off this session, the file left untouched
 _lock = Lock()                  # one pass at a time (the loop, a new post, a settings change)
@@ -73,7 +82,6 @@ _checked = None                 # when the open posts were last checked for dele
 _gone: set = set()              # posts dropped as deleted (str ids): never included again
 _known: dict = {}               # post id (str) -> its thread as last seen (for the listings only)
 _logged: set = set()            # what was logged once
-_abstain: dict = {}             # guild id -> its :abstain: emoji
 
 
 class Gone(Exception):
@@ -94,6 +102,36 @@ class Post:
     def __init__(self, client, forum, thread, entry: dict):
         self.client, self.forum, self.thread, self.entry = client, forum, thread, entry
         self.done: list = entry.setdefault("done", [])
+
+
+class Developers:
+    """The role's members as one pass sees them (no members intent: each voter asked about once)."""
+
+    def __init__(self, guild, role_id: int):
+        self.guild, self.role_id = guild, role_id
+        self.total: Optional[int] = None
+        self.known: dict = {}                   # user id -> holds the role
+
+    async def count(self) -> int:
+        """How many hold the role, less the bots known to (this one is always cached)."""
+        if self.total is None:
+            counts = await self.guild.role_member_counts()
+            role = self.guild.get_role(self.role_id)
+            bots = sum(1 for member in role.members if member.bot) if role is not None else 0
+            self.total = max(next((n for r, n in counts.items() if r.id == self.role_id), 0) - bots, 0)
+        return self.total
+
+    async def include(self, user) -> bool:
+        """A person holding the role (one who left the server doesn't)."""
+        if user.bot:
+            return False
+        if user.id not in self.known:
+            try:
+                roles = (await self.guild.fetch_member(user.id)).roles
+            except NotFound:
+                roles = []
+            self.known[user.id] = any(role.id == self.role_id for role in roles)
+        return self.known[user.id]
 
 
 # ========================
@@ -158,8 +196,18 @@ def _can_manage(forum) -> bool:
 
 
 def _late(entry: dict) -> bool:
-    """Day 7 reached: Closed replaces Open and Closing Soon."""
-    return _now() >= datetime.fromisoformat(entry["created"]) + CLOSE_AFTER
+    """Day 7 reached, or ending early: Closed replaces Open and Closing Soon."""
+    return bool(entry.get("early")) or _now() >= datetime.fromisoformat(entry["created"]) + CLOSE_AFTER
+
+
+def _day(when: datetime) -> str:
+    """The Pacific date (they sort as text)."""
+    return when.astimezone(TIMEZONE).date().isoformat()
+
+
+def _unchecked(entry: dict) -> bool:
+    """Made before the last midnight Pacific and not checked for an early end since (day 7 is the usual close)."""
+    return not _late(entry) and (entry.get("day") or _day(datetime.fromisoformat(entry["created"]))) < _day(_now())
 
 
 def _unknown(e: Exception) -> bool:
@@ -176,27 +224,65 @@ def _is_down(emoji: str) -> bool:
     return emoji.translate(SKIN_TONES) == DOWN
 
 
-def tally(reactions) -> tuple:
-    """(the top reactions as text, their votes): a reaction's count minus the bot's own, its skin tones together (named
-    as first used); :abstain: never counts."""
-    votes, names = {}, {}
+def _kinds(reactions) -> list:
+    """The reactions by emoji: a list each, its skin tones together (named as first used); :abstain: never counts."""
+    kinds = {}
     for r in reactions:
         if _custom_name(r.emoji) != ABSTAIN:
-            plain = str(r.emoji).translate(SKIN_TONES)
-            names.setdefault(plain, str(r.emoji))
-            votes[plain] = votes.get(plain, 0) + r.count - (1 if r.me else 0)
-    best = max(votes.values(), default=0)
-    return ([names[plain] for plain, n in votes.items() if n == best] if best > 0 else []), best
+            kinds.setdefault(str(r.emoji).translate(SKIN_TONES), []).append(r)
+    return list(kinds.values())
 
 
-def outcome(top: list, votes: int) -> dict:
-    """The close's words, and whether the post goes to the results channel (a winner, 👎 not among the top)."""
+def _votes(kind: list) -> int:
+    """A reaction's count minus the bot's own."""
+    return sum(r.count - (1 if r.me else 0) for r in kind)
+
+
+def _top(votes: list) -> tuple:
+    """(the reactions with the most votes, their votes) from (reaction, votes) pairs."""
+    best = max((n for _, n in votes), default=0)
+    return ([emoji for emoji, n in votes if n == best] if best > 0 else []), best
+
+
+def tally(reactions) -> tuple:
+    """Day 7: (the top reactions as text, their votes), whoever voted."""
+    return _top([(str(kind[0].emoji), _votes(kind)) for kind in _kinds(reactions)])
+
+
+async def majority(reactions, developers: Developers) -> tuple:
+    """
+    An early end: (the top reactions over half of the developers have, their developers' votes); none when 👎 ties with
+    another. A reaction's users are read only when its count could pass half; one person counts once per reaction.
+    """
+    total, votes = await developers.count(), []
+    for kind in _kinds(reactions):
+        if 2 * _votes(kind) <= total:
+            continue
+        users = {}
+        for r in kind:
+            for sort in [ReactionType.normal] + ([ReactionType.burst] if r.burst_count else []):   # super reactions
+                users.update({user.id: user async for user in r.users(type=sort)})
+        found = 0
+        for user in users.values():
+            found += await developers.include(user)
+        if 2 * found > total:
+            votes.append((str(kind[0].emoji), found))
+    top, best = _top(votes)
+    return ([], 0) if len(top) > 1 and any(_is_down(emoji) for emoji in top) else (top, best)
+
+
+def outcome(top: list, votes: int, developers: int = 0) -> dict:
+    """The close's words (developers: how many there are, for an early end), and whether the post goes to the results
+    channel (a winner, 👎 not among the top)."""
     if not top:
         return {"text": "No votes.", "announce": False}
-    if len(top) == 1:
-        text = f"Most votes: {top[0]} ({votes})."
+    tied = len(top) > 1
+    named = f"{', '.join(top[:len(top) - 1])} and {top[len(top) - 1]}" if tied else top[0]
+    if developers:
+        text = f"Ended early: over half of the developers voted {named} " \
+               f"({votes} of {developers}{' each' if tied else ''})."
     else:
-        text = f"Most votes: {', '.join(top[:len(top) - 1])} and {top[len(top) - 1]}, tied ({votes} each)."
+        text = f"Most votes: {named}, tied ({votes} each)." if tied else f"Most votes: {named} ({votes})."
     return {"text": text, "announce": not any(_is_down(emoji) for emoji in top)}
 
 
@@ -206,7 +292,9 @@ def _outcome(post: Post) -> dict:
 
 
 def _due(entry: dict, now: datetime) -> list:
-    """The steps due for a post by its age, in order."""
+    """The steps due for a post by its age, in order (ending early: the close, no ping)."""
+    if entry.get("early"):
+        return ["open", "close"]
     created = datetime.fromisoformat(entry["created"])
     return ["open"] + (["ping"] if now >= created + PING_AFTER else []) \
         + (["close"] if now >= created + CLOSE_AFTER else [])
@@ -260,6 +348,7 @@ def _check(data) -> tuple:
                 or not isinstance(entry.get("waiting", []), list):
             raise ValueError(f"bad post {key}")
         datetime.fromisoformat(entry["created"])
+        datetime.fromisoformat(entry.get("day") or entry["created"])
     return settings, posts
 
 
@@ -389,35 +478,13 @@ async def _retag(post: Post, add: str = "", drop: tuple = ()) -> None:
     post.thread = await thread.edit(applied_tags=[forum.get_tag(i) or Object(id=i) for i in new], **unarchive) or thread
 
 
-async def _find_abstain(client, guild):
-    """:abstain: from the server's emojis, else the bot's own; missing: logged once (None)."""
-    if guild.id in _abstain:
-        return _abstain[guild.id]
-    emojis = list(getattr(guild, "emojis", ()))
-    sources = ([] if emojis else [guild.fetch_emojis]) + [client.fetch_application_emojis]   # REST-only: no cache
-    found = next((e for e in emojis if e.name.casefold() == ABSTAIN), None)
-    for source in sources:
-        if found is not None:
-            break
-        try:
-            found = next((e for e in await source() if e.name.casefold() == ABSTAIN), None)
-        except HTTPException as e:
-            _log_once(("emojis", source.__name__), f"{source.__name__} failed: {e}")
-    if found is None:
-        _log_once(("abstain", guild.id), "no :abstain: emoji in the server or the bot's emojis: 👍 and 👎 only")
-    else:
-        _abstain[guild.id] = found
-    return found
-
-
 async def _react(post: Post) -> None:
-    """👍 👎 :abstain: on the post's first message (one the bot already added is a no-op)."""
-    abstain = await _find_abstain(post.client, post.thread.guild)
-    emojis = [UP, DOWN] + ([abstain] if abstain else [])
+    """👍 👎 on the post's first message (one the bot already added is a no-op)."""
+    emojis = [UP, DOWN]
     message = post.thread.get_partial_message(post.thread.id)   # a forum post's first message has the post's id
     if post.thread.archived:                    # no reactions in an archived post: opened only if some are missing
         mine = {str(r.emoji) for r in (await post.thread.fetch_message(post.thread.id)).reactions if r.me}
-        emojis = [e for e in emojis if str(e) not in mine]
+        emojis = [e for e in emojis if e not in mine]
         if not emojis:
             return
         post.thread = await post.thread.edit(archived=False) or post.thread
@@ -479,6 +546,32 @@ async def _count(post: Post) -> None:
     post.entry["outcome"] = outcome(*tally(reactions))
 
 
+async def _ends_early(post: Post, developers: Developers) -> bool:
+    """
+    The day's check: over half of the developers voted for one reaction. If so the outcome is kept and the close is due
+    (also after a restart). The day is recorded unless the check failed in a way that may pass (again next pass).
+    """
+    today, found = _day(_now()), None
+    try:
+        reactions = (await post.thread.fetch_message(post.thread.id)).reactions
+        top, votes = await majority(reactions, developers)
+        if top:
+            found = outcome(top, votes, await developers.count())
+    except Exception as e:
+        if _unknown(e):
+            raise
+        _log_once((post.thread.id, "early"), f"post {post.thread.id}: the developers' votes can't be read (again "
+                                             f"{'next pass' if _passing(e) else 'tomorrow'}): {type(e).__name__}: {e}")
+        if _passing(e):
+            return False
+    post.entry["day"] = today
+    if found:
+        post.entry.update(early=True, outcome=found)
+        post.done.append("count")
+    await _save()
+    return bool(found)
+
+
 async def _note(post: Post) -> None:
     if await _said(post, NOTE_WORDS):
         return
@@ -523,7 +616,7 @@ async def _shut(post: Post) -> None:
 
 
 async def open_post(post: Post) -> None:
-    """A new post, or one found open: the tag Open, then the three reactions."""
+    """A new post, or one found open: the tag Open, then the two reactions."""
     late = _late(post.entry)
     await _part(post, "open tag", _moot if late else lambda: _retag(post, add=OPEN), manage=not late)
     await _part(post, "reactions", lambda: _react(post))
@@ -538,8 +631,8 @@ async def ping_post(post: Post, role_id: int, close_at: datetime) -> None:
 
 async def close_post(post: Post, results_id: int) -> None:
     """
-    Day 7: count, note, a won post's winner message (outcome, link, proposal text), swap the tags for Closed, lock and
-    archive.
+    Day 7, or an early end (counted already): count, note, a won post's winner message (outcome, link, proposal text),
+    swap the tags for Closed, lock and archive.
     """
     await _part(post, "count", lambda: _count(post))
     await _part(post, "note", lambda: _note(post))
@@ -574,10 +667,12 @@ def _held(forum, thread, entry: dict) -> str:
     return "wait" if thread.locked else ""
 
 
-async def _advance(client, forum, key: str, entry: dict, thread=None) -> None:
-    """Run a post's due steps in order (open, the day-6 ping, the day-7 close); the thread is read only when one is."""
+async def _advance(client, forum, developers: Developers, key: str, entry: dict, thread=None) -> None:
+    """Run a post's due steps in order (open, the day's check for an early end, the day-6 ping, the close); the thread
+    is read only when one is."""
     due = [step for step in _due(entry, _now()) if not _finished(entry, step)]
-    if not due:
+    unchecked = _unchecked(entry)
+    if not due and not unchecked:
         return
     try:
         if thread is None:
@@ -587,6 +682,10 @@ async def _advance(client, forum, key: str, entry: dict, thread=None) -> None:
         if held == "wait":
             _log_once((thread.id, "held"), f"post {thread.id} is locked: its steps wait until it is unlocked")
             return
+        if held and not due:                    # no check of a post closed by hand; the next step drops it
+            entry["day"] = _day(_now())
+            await _save()
+            return
         if held:
             entry["end"] = held
             print(f"Forum votes: post {thread.id} {held}: dropped")
@@ -594,6 +693,8 @@ async def _advance(client, forum, key: str, entry: dict, thread=None) -> None:
             return
         post = Post(client, forum, thread, entry)
         await open_post(post)
+        if unchecked and await _ends_early(post, developers):
+            due = ["close"]
         if "ping" in due:
             await ping_post(post, setting("role"), datetime.fromisoformat(entry["created"]) + CLOSE_AFTER)
         if "close" in due:
@@ -666,9 +767,10 @@ async def _pass(client) -> None:
     _known.update({str(t.id): t for t in found if str(t.id) in _posts})
     if _checked is None or _now() - _checked >= RECHECK:
         await _recheck(client, forum, found)
+    developers = Developers(forum.guild, setting("role"))
     for key, entry in sorted(_posts.items(), key=lambda item: item[1]["created"]):
         if entry["forum"] == str(forum.id) and not entry.get("end"):
-            await _advance(client, forum, key, entry, threads.get(key))
+            await _advance(client, forum, developers, key, entry, threads.get(key))
 
 
 # ========================
@@ -694,7 +796,8 @@ async def post_created(client, thread) -> None:
             if forum is None or not _include(forum, thread):
                 return
             await _save()
-            await _advance(client, forum, str(thread.id), _posts[str(thread.id)], thread)
+            await _advance(client, forum, Developers(forum.guild, setting("role")), str(thread.id),
+                           _posts[str(thread.id)], thread)
     except Exception as e:
         _log_once(("new post", repr(e)), f"a new post failed:\n{format_exc()}")
 
@@ -714,14 +817,14 @@ async def post_deleted(thread_id: int) -> None:
 def _listed(client) -> list:
     """
     (key, record, thread or None, locked by a person) of the open posts the listings show: not ended, nor voted out
-    (the note sent: only a waiting tag or lock left), nor (as last seen) closed by hand (the steps learn a hand close
-    only when one falls due). Display only.
+    (ending early, or the note sent: only a waiting tag or lock left), nor (as last seen) closed by hand (the steps
+    learn a hand close only when one falls due). Display only.
     """
     forum_id = setting("forum")
     forum = client.get_channel(forum_id) if client is not None else None
     found = []
     for key, entry in _posts.items():
-        if entry["forum"] != str(forum_id) or entry.get("end") or "note" in entry["done"]:
+        if entry["forum"] != str(forum_id) or entry.get("end") or entry.get("early") or "note" in entry["done"]:
             continue
         thread = (client.get_channel(int(key)) if client is not None else None) or _known.get(key)
         held = _held(forum, thread, entry) if thread is not None and forum is not None else ""
@@ -734,8 +837,9 @@ def _listed(client) -> list:
 def upcoming(client=None, guild_id: Optional[int] = None) -> list:
     """
     The open posts' next steps for /reminders (read-only), soonest first: {"post", "title", "guild", "ping" (None once
-    pinged), "close", "when", "locked"} (UTC); none while the votes are off or unread, or for another server. Call it
-    on the event loop: it reads the loop's records, never the file. Titles: Discord's, else the record's (else None).
+    pinged), "close", "when", "locked"} (UTC; an early end may come sooner); none while the votes are off or unread, or
+    for another server. Call it on the event loop: it reads the loop's records, never the file. Titles: Discord's, else
+    the record's (else None).
     """
     if not _loaded or _load_error or not setting("enabled"):
         return []
@@ -759,7 +863,7 @@ def status_text(client=None) -> str:
     open_posts = [entry for _, entry, _, _ in _listed(client)]
     lines = [f"Proposal votes: **{'on' if setting('enabled') else 'off'}**",
              f"Forum: <#{forum}>",
-             f"Role asked to vote on day 6: <@&{setting('role')}>",
+             f"Developers' role (asked to vote on day 6; over half of it ends a vote early): <@&{setting('role')}>",
              f"Results channel: <#{setting('results')}>",
              f"Open posts: {len(open_posts)}"]
     steps = [datetime.fromisoformat(e["created"]) + (CLOSE_AFTER if "ping" in e["done"] else PING_AFTER)
@@ -828,6 +932,7 @@ async def forum_votes(interaction: Interaction, client, enabled: Optional[bool] 
 __all__ = [
     'close_post',
     'forum_votes',
+    'majority',
     'open_post',
     'outcome',
     'ping_post',

@@ -243,7 +243,7 @@ autocroissant-run-and-operate §9.
 | `PASS_MINUTES` | `5` | main's `process_forum_votes` loop: due steps run at most this late |
 | `PING_AFTER`, `CLOSE_AFTER` | 6 days, 7 days (from the post's creation) | the role is asked to vote and Closing Soon added; the close |
 | `OPEN`, `SOON`, `CLOSED` | `"Open"`, `"Closing Soon"`, `"Closed"` | forum tags, matched by name in any case; a missing one is logged once, never made |
-| `UP`, `DOWN`, `ABSTAIN` | 👍, 👎, `"abstain"` | the reactions; :abstain: is found by name in the server's emojis, else the bot's application emojis; it never counts |
+| `UP`, `DOWN`, `ABSTAIN` | 👍, 👎, `"abstain"` | the bot's reactions; a person's :abstain: is never counted |
 | `MAX_TAGS` | `5` | Discord's tags per post: removals first, then the add or a logged skip |
 | `HISTORY` | `50` | recent messages searched for a bot's ping or note in the post, and its winner message in the results channel (this one's or another identity's), before sending one |
 
