@@ -247,9 +247,9 @@ def run_tests(root: Path, targets: list, count: int, env: dict, work: Path) -> l
         if bad is not None:
             why = next((x[1:].strip() for x in (bad.text or "").splitlines() if x.startswith("E ")),
                        (bad.get("message") or "failed").splitlines()[0])
-        folder, _, rest = case.get("classname", "").partition(".")
-        results.append((f"{folder}/{rest.replace('.', '.py::', 1) if '.' in rest else rest + '.py'}::{case.get('name')}",
-                        float(case.get("time") or 0), why))
+        folder, module, *inner = (case.get("classname") or case.get("name")).split(".")
+        inner += [case.get("name")] if case.get("classname") else []                  # none: the file didn't load
+        results.append(("::".join([f"{folder}/{module}.py", *inner]), float(case.get("time") or 0), why))
     if code and not any(why not in ("", "skipped") for *_, why in results):
         print("".join(open(log).readlines()[-15:]))
         results.append(("pytest", 0, f"exit {code} with no failed test (its last lines are above)"))
@@ -287,7 +287,7 @@ def run_suite(root: Path, tree: str, cards: Path, cards_id: str, first: list) ->
                 + (f" ({', '.join(Path(f).stem for f in first)})" if targets is first else ""))
     for test, _, why in reds:
         say(f"RED {test}\n    {why}")
-    say("slowest: " + ", ".join(f"{t.split('/')[-1]} {s:.0f} s" for t, s, _ in sorted(results, key=lambda r: -r[1])[:10]))
+    say("slowest: " + ", ".join(f"{t.removeprefix('tests/')} {s:.0f} s" for t, s, _ in sorted(results, key=lambda r: -r[1])[:10]))
     return {"tree": tree, "cards": cards_id, "ok": not reds, "passed": sum(not r[2] for r in results),
             "skipped": sum(r[2] == "skipped" for r in results), "reds": [r[0] for r in reds], "workers": count,
             "seconds": round(time.time() - started), "at": time.strftime("%Y-%m-%d %H:%M")}
@@ -320,5 +320,5 @@ def main(argv: list) -> int:
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # the pytest run dies with this script
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # pytest dies with this script, its workers after their current test
     sys.exit(main(sys.argv[1:]))

@@ -13,6 +13,7 @@ HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_]\w*)\2")
 ASSIGN = re.compile(r"([A-Za-z_]\w*)=")
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 BODY = re.compile("\0(\\d+)\0")
+ATTRIBUTION = re.compile(r"co-authored-by|(?<!\.)claude(?!\.md|-)", re.I)     # not the files CLAUDE.md and .claude/
 KEYWORDS = {"if", "then", "elif", "else", "do", "while", "until", "!", "{"}
 WRAPPERS = {"sudo": "ugCpRT", "env": "uSC", "nohup": "", "time": "", "command": "", "builtin": "", "exec": "a", "nice": "n",
             "xargs": "EIJLnPRSs", "taskpolicy": "cdgjlmpPSt", "timeout": "ks", "gtimeout": "ks", "caffeinate": "tw"}
@@ -20,6 +21,7 @@ SHELLS = {"bash", "sh", "zsh"}
 MAINS = {"main", "master"}
 TC_CLONE = os.path.realpath(os.path.expanduser("~/Desktop/TTSCardMaker"))
 SECRET_REPOS = ("autocroissant", "ojwikibot")
+SECRET = "Never print config.py values or site/logins/: for the names alone, grep -o '^[A-Za-z_]* =' config.py."
 PRINTERS = {"cat", "head", "tail", "less", "more", "bat", "nl", "strings", "xxd", "od"}
 PATTERN_FIRST = {"grep", "egrep", "rg", "sed", "jq"}            # their first operand is a pattern, not a file
 CLONE_VALUED = {"-b", "--branch", "-o", "--origin", "-c", "--config", "-j", "--jobs", "--depth", "--reference", "--filter",
@@ -211,7 +213,7 @@ def git_reason(words: list, here, env: dict, bodies: list):
         if path and os.path.exists(path) and "ttscardmaker" in (os.path.realpath(path) + repo(path)[0]).lower():
             return ("A partial clone of the local TTSCardMaker ran the Mac out of memory (2026-10-25): clone from GitHub, git clone "
                     "--filter=blob:none --no-checkout git@github.com:MichaelJSr/TTSCardMaker.git.")
-    if sub in ("commit", "commit-tree", "merge") and re.search(r"co-authored-by|claude", message_text(args, bodies), re.I):
+    if sub in ("commit", "commit-tree", "merge") and ATTRIBUTION.search(message_text(args, bodies)):
         return "No Claude or Co-Authored-By text in a commit message: write one short subject line without it."
     if here and (os.path.realpath(here) + "/").startswith(TC_CLONE + "/") and env.get("GIT_NO_LAZY_FETCH") != "1":
         return "The Desktop TTSCardMaker clone is blobless: put GIT_NO_LAZY_FETCH=1 before every git command there."
@@ -284,9 +286,6 @@ def reason(words: list, here, env: dict, bodies: list):
                     return SECRET
     if prints_secret(words, here):
         return SECRET
-
-
-SECRET = "Never print config.py values or site/logins/: for the names alone, grep -o '^[A-Za-z_]* =' config.py."
 
 
 def stdin(args: list, bodies: list) -> list:

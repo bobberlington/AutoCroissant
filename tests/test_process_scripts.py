@@ -97,7 +97,7 @@ def test_guard_refuses(repos, monkeypatch, command, says):
     f"grep -rn foo {TC}/site; ls {TC}; git status",
     "cd $UNKNOWN && git status",
     "python -m pytest -n 6 tests -k 'n and 12'; pytest -n auto; head -n 20 x",
-    "git commit -m 'Hooks: a guard' -- .claude/settings.json",
+    "git commit -m 'Docs: CLAUDE.md shorter, .claude/hooks added' -- .claude/settings.json",
     COMMIT.format("Plain words"),
     "ssh jetson 'journalctl -b | grep -c reboot; last reboot'",
     "ssh jetson sudo sync; ~/.local/bin/jetson-powercycle cycle",
