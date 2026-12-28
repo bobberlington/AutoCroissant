@@ -6,7 +6,8 @@ Start a session at `docs/NEXT_SESSION_PLAN.md`. Everything here is prose; proced
 
 | Document | What it is | Read it when |
 |---|---|---|
-| `docs/NEXT_SESSION_PLAN.md` | The plan: the state now, what is in progress, the owner's queue, what waits on the owner and on developers, ideas parked | Starting a session; before picking work |
+| `docs/NEXT_SESSION_PLAN.md` | What is open: the order, open tasks, what waits on an event or the owner | Starting a session; before picking work |
+| `docs/RULED_OUT.md` | What the owner said no to, and oddities kept on purpose | Before proposing a change |
 | `docs/Future/` | One short design per decided, unbuilt item (none queued on 2026-10-30). `README.md` there indexes them | Before building a queue item; before planning bake or layout work |
 | `docs/EDIT_PIPELINE_DESIGN.md` | The PSD edit pipeline (Task 3 steps 4-7): two kinds of edits, per-card gates, delta merge, the bake in Card sync, "PSD pending", acceptance | Before implementing or changing how website edits reach the PSDs |
 | `docs/BUGS_AND_IMPROVEMENTS.md` | Open bugs (B/D/V rows), retired rows, candidate improvements; each row names its owner skill | Before fixing or proposing anything; after a fix (move the story to failure-archaeology) |
@@ -24,15 +25,15 @@ Start a session at `docs/NEXT_SESSION_PLAN.md`. Everything here is prose; proced
 ## Conventions
 
 - **Campaigns** are designed, not scheduled. Each opens with `Status: designed <date>, not scheduled` (`idea <date>` for a
-  stub) and is listed under the plan's "Ideas parked"; its open questions sit in the doc. Rule citations are rulebook pages as the
+  stub) and is listed in the plan's Queue; its open questions sit in the doc. Rule citations are rulebook pages as the
   rules skill names them; nothing invents a rule. When a campaign ships, its status moves to the plan and its report to Finished.
 - **Future** docs are decided and queued: Status, goal, the owner's rulings, design, lean verification, real open
   questions only. Short prose. Shipped ones move to Finished.
 - **Finished** holds reports of completed passes, one dated folder each with a README. Numbers there are frozen; the summary
   lives in the bugs doc or the plan.
-- **The plan** is the entry point for a session: State, In progress, Queue (the owner's order, each pointing at its
-  Future doc), Waiting on the owner, Waiting on developers, Smaller open items, Ideas parked, Not chosen; every open
-  task has a status. Terse prose, game vocabulary (creatures, minions, items, cards), paths from the repo root.
+- **The plan** holds open work only, under 12 KB: a finished item leaves it (the session's report has it), a rule goes to
+  `CLAUDE.md` or change-control's `standing-rules.md`, a no goes to `RULED_OUT.md`. Terse prose, game vocabulary (creatures,
+  minions, items, cards), paths from the repo root.
 
 ## Where other knowledge lives
 

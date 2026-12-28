@@ -308,8 +308,11 @@ reviewer; the psd-tools fork lane ran its own rounds until dry; 2026-11-22: 8 ro
 kept and landed, the fork lens down from 46 unredrawable pictures to 1, then 0 with Burly Bomb's Reduce Noise on
 2026-11-23). The acceptance procedure for each change stays autocroissant-validation-and-qa's.
 
-- **A round per lane**: finders propose (what, evidence, risk); a builder builds each on its own branch and worktree; a
-  fresh skeptic reproduces the gain and hunts regressions; kept ones merge into `work/<lane>`. Ship every 4 rounds.
+- **A round per lane**: a finder proposes at most 3 (what, evidence, risk, measured by itself); a builder builds each on its own
+  branch and worktree; kept ones merge into `work/<lane>`. Ship every 4 rounds.
+- **A skeptic where a mistake costs** (2026-12-28, after ModMG's rulings 1444 and 1861): an idea that touches card data, PSDs or
+  pictures (bake, guards, previews, plates), the parser, or what the bot sends gets a fresh skeptic that reproduces the gain and hunts
+  regressions. Anything else (website, tests, Actions timing) rides on its tests, the gate and the push review.
 - **Seats on API credits** (owner 2026-12-10): text-only seats run as Fable through `claude-credits` (MCP
   `credits_review`, or `claude-credits review` from a workflow agent's Bash), never as Fable agents. Role files in
   `/Volumes/Work/AutoCroissant/.claude/credits-roles/` (absolute paths). Judges: two separate calls with
@@ -333,7 +336,7 @@ kept and landed, the fork lens down from 46 unredrawable pictures to 1, then 0 w
 - **Ship from git** (2026-11-22): key items by the branch name the script gave the builder, never an agent's free-text
   field; decide what ships with `git cherry origin/main work/<lane>` in both repos inside the ship step; log a skip
   loudly; before the wrap-up diff every integration branch against main by patch-id.
-- **Never twice**: accepted and rejected titles are not proposed again (the lists: docs/NEXT_SESSION_PLAN.md).
+- **Never twice**: accepted and rejected titles are not proposed again (the lists: `docs/Finished/*/accepted.md`, `rejected.md`; ruled out by the owner: `docs/RULED_OUT.md`).
 - **One more try**: a rejected idea whose reviewer saw a real gain gets two judges first (still needed, no owner ruling
   against it, fixable), then a rebuild with the objection fixed and a fresh skeptic (2026-11-20: 41 such rejects, 34
   retried, 28 kept and landed; failure-archaeology 10.43).

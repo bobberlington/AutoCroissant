@@ -19,6 +19,7 @@ This file is the index. Read only the file you need from `reference/`, or grep t
 | `data-gate-and-never-commit.md` | 5 KB | the data gate, what must never be committed | reviewing card data, gitignored files and secrets |
 | `new-slash-command.md` | 6 KB | checklist: add a new slash command | adding a command |
 | `safe-looking-changes.md` | 5 KB | changes that look safe but aren't | before a cleanup, rename or simplification |
+| `standing-rules.md` | 13 KB | the owner's working rules: attended or not, commits, load, tests, research, workflows, clones, shipping, fork releases, card pushes, Photoshop, browser, jetson | the one bullet for what you are about to do |
 | `provenance.md` | 9 KB | Provenance and maintenance | re-verifying a fact after editing this skill |
 
 ## Non-negotiables
