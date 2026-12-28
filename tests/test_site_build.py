@@ -312,7 +312,7 @@ def test_editor_stats_and_people_load_on_first_use(bs, repo, tmp_path, monkeypat
     monkeypatch.setattr(bs, "esbuild", lambda: None)
     _build(bs, monkeypatch, repo, tmp_path / "a")
     assets, page = tmp_path / "a" / "dist" / "assets", (tmp_path / "a" / "dist" / "index.html").read_text(encoding="utf-8")
-    lazy = ("editing.js", "signin.js", "charts.js", "balance.js", "profile.js", "tokens.js", "rulebook.js", "rulebook-edit.js", "changelog.js", "decks.js", "pick.js")
+    lazy = ("editing.js", "signin.js", "charts.js", "balance.js", "profile.js", "tokens.js", "rulebook.js", "rulebook-edit.js", "changelog.js", "decks.js", "pick.js", "termspage.js")
     app = (assets / "app.js").read_text(encoding="utf-8")
     assert all(re.search(rf'import\("\./{re.escape(m)}\?v=\w+"\)', app) for m in lazy)
     assert not re.search(r'modulepreload" href="assets/(edit|stats|profile|preview|mockup|balance|decks|pick|signin|changelog)\.js', page)

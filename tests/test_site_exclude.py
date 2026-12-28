@@ -41,4 +41,4 @@ process.stdout.write(JSON.stringify({{ out: Object.fromEntries(["", "xkind=creat
     # click: neutral -> in -> neutral; right-click: in -> out; click or right-click on an excluded one: neutral
     assert out["flips"] == [[["a"], []], [[], []], [[], ["a"]], [[], []], [[], []], [[], ["a"]]]
     assert out["comma"] == 5      # a series is one value, commas and all
-    assert sorted(out["keys"]) == ["author", "flags", "kind", "missing", "series", "stars", "sub", "subseries", "types"]
+    assert sorted(out["keys"]) == ["author", "flags", "immune", "kind", "missing", "series", "stars", "sub", "subseries", "types"]
