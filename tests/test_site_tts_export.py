@@ -5,6 +5,7 @@ its cards' size. Sizes from the save when the checkout has it. Print proxies tak
 URL: the sheet is about:blank), the PNG without one. Loads the site from $AC_SITE_SRC or the clone.
 """
 import json
+import re
 from collections import Counter
 from subprocess import run as run_process
 
@@ -58,7 +59,8 @@ process.stdout.write(JSON.stringify(save.ObjectStates.map(o => ({{ name: o.Name,
         assert p["cards"] == [["CardCustom", want[p["back"]]]] * len(p["cards"])
 
 
-def test_print_sheet_uses_the_720_px_copies(tmp_path):
+def print_sheet(tmp_path):
+    """the page Print proxies writes, for a creature with a 720 px copy and a field card without"""
     script = tmp_path / "probe.mjs"
     script.write_text(f"""let html = "";
 globalThis.window = {{ open: () => ({{ document: {{ write: s => {{ html += s; }}, close() {{}} }} }}) }};
@@ -66,8 +68,20 @@ const D = await import({json.dumps(DECK_JS.as_uri())});
 const byId = new Map([["a", {{ id: "a", name: "A", type: "creature", png: "C/a.png", img: "abc" }}],
   ["f", {{ id: "f", name: "F", type: "field", png: "F/f g.png" }}]]);
 D.printSheet({{ name: "H", cards: ["a"], field: "f" }}, byId, "https://raw/x/main/", {{ 720: "t7" }}, "https://site/x/");
-process.stdout.write(JSON.stringify([...html.matchAll(/<img src="([^"]+)"/g)].map(m => m[1])));
+process.stdout.write(html);
 """, encoding="utf-8")
     done = run_process(["node", str(script)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout) == ["https://site/x/thumbs/abc-720-t7.avif", "https://raw/x/main/F/f%20g.png"]
+    return done.stdout
+
+
+def test_print_sheet_uses_the_720_px_copies(tmp_path):
+    assert re.findall(r'<img src="([^"]+)"', print_sheet(tmp_path)) == [
+        "https://site/x/thumbs/abc-720-t7.avif", "https://raw/x/main/F/f%20g.png"]
+
+
+def test_print_sheet_stretches_no_card_and_fits_3_a_row(tmp_path):
+    style = re.search(r"<style>(.*?)</style>", print_sheet(tmp_path), re.S)[1]
+    assert "align-items:flex-start" in re.search(r"\.sheet\{([^}]*)\}", style)[1]   # an item beside a creature keeps its height
+    assert "@page{margin:8mm}" in style   # 210 mm - 16 holds 3 x 63 + 2 x 2
+    assert "body{margin:0}" in style.split("@media print{")[1]
