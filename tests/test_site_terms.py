@@ -4,6 +4,7 @@ Immune to filter (site/assets/immune.js). Loads the site from $AC_SITE_SRC (a TT
 """
 import importlib.util
 import json
+import re
 from subprocess import run as run_process
 
 import pytest
@@ -67,6 +68,8 @@ return [{json.dumps(TEXTS)}.map(s => terms.termSpans(s, ix).map(([a, b, n]) => [
     assert js[1].count('class="term" data-tip="Piercing: Ignores DEF."') == 3   # the unknown [piercing] prints as text
     links = bs.name_links(cards, {}, {})
     assert bs.tts_terms("[fire] PF, Piercing Arrow; piercing PF", index, {"fire": {}}, links) == [["PF", "PF"], ["piercing", "Piercing"]]
+    typed = re.compile("offensive piercing")               # a type's word keeps its own hover: the term waits for its next place
+    assert bs.tts_terms("offensive piercing, piercing", index, {}, links, typed) == [["piercing", "Piercing", 2]]
     out = bs.tts_details([{"name": "A", "png": "A.png", "type": "item", "ability": "multi-hit"}, {"name": "B", "png": "B.png", "type": "item", "ability": "x"}],
                          [], {"fire": {}}, {}, None, terms)
     assert out["terms"] == {"Multi-hit": "Hits fire often."} and out["cards"]["A.png"]["w"] == [["multi-hit", "Multi-hit"]] and "w" not in out["cards"]["B.png"]
