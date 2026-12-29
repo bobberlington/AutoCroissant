@@ -37,10 +37,10 @@ when everyone is ready; items are revealed only when played; only your side sees
 |---|---|---|---|
 | Item shop | 2 items per star level, revealed | 4x stars in points (2★ = 8) | same star level; reshuffle once per global turn for 1 point |
 | Field shop | 2 field cards per star level; 1 per level revealed, the rest at the end of global turn 1 | 2x stars in BRICKS | none |
-| N.M.E shop | 4 random N.M.E. items, revealed | "written on each card" | random N.M.E. item |
+| N.M.E shop | 4 random N.M.E. items, revealed | "written on its card" | random N.M.E. item |
 
 **Where the hand comes from.** New players draw: the table holds a "simple version of the game", creature and item
-decks with the "More complex creatures an items" removed and no field cards or N.M.E. items, and "New players will draw
+decks with the "More complex creatures and items" removed and no field cards or N.M.E. items, and "New players will draw
 their creatures and items from here" (04). Also on the table (04): the DEVELOPER DECK, "a reduced version of the full deck"
 of "newer or recently changed cards that require more playtesting", mixed with "Baseline" creatures "considered balanced";
 "For most players you can ignore this", it is for "a more wacky experience". How a hand is built from the full decks is not

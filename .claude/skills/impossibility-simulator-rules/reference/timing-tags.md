@@ -52,7 +52,7 @@ are in the table after this one.
 | (OFS) forced | On first summon from the hand; cannot be negated or true negated; counts as (1PG) (11) | 34 |
 | (OS) forced | On summon, every time (11) | 8 |
 | (OD) forced | On death, forced (11); "does not apply to creatures not on the field" (17) | 23 |
-| (WOF) forced | While on field: passives, most "in constant effect (WOF)"; "“(WOF)” is often only included when the ability affects other creatures as to signify that it goes away when the creature exits the field" (11). A (WOF) line can carry a cooldown: Michael "(WOF) Discarded items may be bought for 3/4 shop price (1CD)." | 20 |
+| (WOF) forced | While on field: passives, most "in constant effect (WOF)"; "“(WOF)” is often only included when the ability affects other creatures, to signify that it goes away when the creature exits the field" (11). A (WOF) line can carry a cooldown: Michael "(WOF) Discarded items may be bought for 3/4 shop price (1CD)." | 20 |
 | (Action) | "Costs the creature's action" (23); a grey badge | §7 |
 
 **Charge** (11). "***X*** is how many turns of charge the ability needs to be used (it can't go over ***X***). Abilities start

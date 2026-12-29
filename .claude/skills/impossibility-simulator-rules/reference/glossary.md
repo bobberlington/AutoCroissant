@@ -55,8 +55,8 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | creature decks | "5 star Creatures are in the leftmost deck, 4 Stars are next, then 3 Stars, then 2 Stars." | 04 |
 | item decks | 4★ leftmost, then 3★, 2★, 1★ | 04 |
 | field card decks | 4★ leftmost, then 3★, 2★, 1★, for the field card shop | 04 |
-| N.M.E. items | "N.M.E. Items for the N.M.E. Shop"; "N.M.E items are not in the standard deck" | 04; 05 |
-| developer deck | "a reduced version of the full deck, meant to only included newer or recently changed cards that require more playtesting" | 04 |
+| N.M.E. items | "N.M.E. Items for the N.M.E. Shop"; "N.M.E. items are not in the standard deck" | 04; 05 |
+| developer deck | "a reduced version of the full deck, meant to only include newer or recently changed cards that require more playtesting" | 04 |
 | baseline creatures | "“Baseline” creatures that we mix into the Developer version. These cards are considered balanced" | 04 |
 | global turn counter | "Starts at 1, and ticks up by 1 once every filled slot on the field has taken a turn." | 04 |
 | star point counter / star points (SP) | set to 7 at the beginning of each global turn; "spent in order to play items. Items cost their star value in star points" | 04; 08; 13 |
@@ -73,19 +73,19 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | minion card holder | holds a summoned minion "to keep track of summoned minion stats" | 04 |
 | Redirection cube | "Use this to determine RNG." (a die) | 04 |
 | Order Determinator | "Use this to determine RNG if the odds are 1 in 2." (a coin) | 04 |
-| 0.5 chip | "incase a counter uses half integers" | 04 |
+| 0.5 chip | "in case a counter uses half integers" | 04 |
 | counters | "used to represent the duration of status effects, or for ability counters" (also the HP/DEF/ATK/SPD counters beside a slot, 06) | 04; 06 |
 | health/defense/attack/speed markers | "indicate when a creature has a stat up or down. (Flip them over for stat downs)"; one marker = one unit of real value (1 DEF marker = 0.5 DEF, 1 HP marker = 1 HP) | 04; 07 |
 | active item holder | holds an active item "to keep track of its stats" | 04 |
-| simple version | decks for new players with "More complex creatures an items" removed; no field cards or N.M.E. items | 04 |
+| simple version | decks for new players with "More complex creatures and items" removed; no field cards or N.M.E. items | 04 |
 | copy of the deck | for accidental deletion, discussion, "or for certain abilities that require you to draw from a copy of the deck" | 04; 13 |
 | creature type tokens | a bag of tokens "to signify if a creature type changes" | 04 |
 | item shop | 2 items per star level; "Items in the shop cost 4x their star level in points"; reshuffle once per global turn for 1 point; restocked with the same star level | 05 |
 | field shop | 2 field cards per star level, 1 per level revealed at start, the other 4 at the end of global turn 1; "Field Cards cost 2x their star level in BRICKS"; "does not restock" | 05 |
-| N.M.E shop | 4 random N.M.E. items, restocked at random; "purchase cost is written on each card" | 05 |
+| N.M.E shop | 4 random N.M.E. items, restocked at random; "Each N.M.E. item's purchase cost is written on its card." | 05 |
 | types (creature) | "Special markers that give creatures certain effects." | 06 |
 | star level | "A higher star level means the creature is more powerful."; for items, "how much the item costs to play in star points" | 06 |
-| stat bars | "Max Health, Defense, Attack, and Speed bars." "The health value is double of what is shown." "The defense value is half of what is shown." | 06; 07 |
+| stat bars | "Max Health, Defense, Attack, and Speed bars." "The health value is double what is shown." "The defense value is half of what is shown." | 06; 07 |
 | abilities | "Text explaining what a creature is capable of doing while they are on the field."; "the main chunk of text at the bottom half of a creature" | 06; 11 |
 | HEALTH | "A creature perishes when its health reaches zero." Each bar = 2 HP | 06; 07 |
 | DEFENSE | "Subtracted from any attack damage this creature takes." Each bar = 0.5 DEF | 06; 07 |
@@ -95,7 +95,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | MAX HP | "the HP a creature starts with. They cannot be healed above this amount naturally." | 07 Health |
 | MAX HP increase | "increases their current HP by the same amount (This counts as healing)" | 07 Health |
 | instance of healing | two healing effects from one item or ability "is counted as one instance of healing" | 07 Health |
-| MAX HP decrease | "does not decrease their current HP, unless if their current HP would become greater than their Max HP (in which case it is set to Max HP). If its current HP was already greater than its Max HP, the decrease lowers its current HP by the same amount."; "does not count as damage" | 07 Health reduction |
+| MAX HP decrease | "does not decrease their current HP, unless their current HP would become greater than their Max HP (in which case it is set to Max HP). If its current HP was already greater than its Max HP, the decrease lowers its current HP by the same amount."; "does not count as damage" | 07 Health reduction |
 | base stats | "A creature's base stats are the stats printed on its card, before any changes. Stat changes affect its current stats, not its base stats, unless an effect says it changes a base stat." | 07 Rounding + stat changes |
 | rounding (stats) | "Stats are rounded to the nearest half in the positive direction, after reductions or gains are applied." | 07 Rounding + stat changes |
 | additive / multiplicative | "Additives are applied first and multiplicatives second."; "Multiplicative effects are applied additively" | 07 Rounding + stat changes |
@@ -110,7 +110,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | MINE / MINING | "generating BRICKS equal to its STAR LEVEL" (prime creatures only; "Minions cannot mine for BRICKS.") | 09; 15; 18 |
 | DEFENSE MODE | "doubling its defense while it is in this state. It goes out of defense mode at the beginning of its next turn." Shown by turning the creature 90 degrees | 09 |
 | turn phases | Phase 1 (BOT); Phase 2 main (OYT abilities, items, facedown swaps, shops, actions, field swap); Phase 3 (ENDT); Phase 4 status effects deal damage/heal and tick | 09 |
-| attacks | "occur when creatures use an action to perform an attack, when an attack item is used, or an ability deals damage (DMG) separate from the ATK stat"; "Attacks deal ATK - DEF in damage."; hit the PRIMARY FIELD by default; "Creatures with 0 ATK cannot declare an attack (of any type)." | 10 |
+| attacks | "occur when creatures use an action to perform an attack, when an attack item is used, or an ability deals damage (DMG) separate from the ATK stat"; "Attacks deal ATK - DEF in damage."; hit the PRIMARY FIELD by default; creatures with 0 ATK can attack (owner, 2026-12-28: the line against it, from 2025-08-25, is gone) | 10 |
 | retaliation limits | "Damage from abilities and item effects cannot trigger counter damage as retaliation. Attacks from abilities cannot trigger counter items." | 10; 21 |
 | COMBO DAMAGE | twice the target's speed: x1.5; triple: x2 | 10 |
 | sneak attack | "an attack that deals piercing damage equal to 25% of their attack stat, plus 1, and has the same on-hit effects as a normal attack"; "Minion sneak attacks are only 25% of their attack stat, without the +1." | 10 |
@@ -125,7 +125,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | charge | (XCD): "X is how many turns of charge the ability needs to be used (it can't go over X). Abilities start with no charge. 1 turn of charge is gained at any point during phases 1-3 of the creature's turn, if the ability hasn't gained charge yet that turn and hasn't been fully charged at any point during that turn." (XGCD): "gains charge at any point during the global turn, under the same conditions." (Y/XCD): "Y is the charge it starts with." Negated cooldown abilities "still gain charge" (22) | 11 Basic abilities, Multi-turn |
 | uses (XU) | "how many uses the ability has when charged. If even one use is spent the ability can gain charge again; charged again without spending every use, it only goes back up to X uses. No (XU): 1 use per full charge." | 11 Basic abilities |
 | automatic abilities | "non-optional and assumed to happen automatically" ((BOGT), (BOT), (ENDT)) | 11 Automatic |
-| multi-turn | (2CD) "needs 2 turns of charge"; a forgotten ability: "it's saved so you can use it on the next turn, but its cooldown doesn't reset until it's used!"; "Abilties do not count time passing while in the hand." | 11 Multi-turn |
+| multi-turn | (2CD) "needs 2 turns of charge"; a forgotten ability: "it's saved so you can use it on the next turn, but its cooldown doesn't reset until it's used!"; "Abilities do not count time passing while in the hand." | 11 Multi-turn |
 | life and death | (OFS)/(OS)/(OD) | 11 Life and death |
 | SAME TIME | simultaneous effects: higher SPD creature first, then active items of the team with the highest cumulative SPD, then field cards; ties use the turn order tie-breakers; the owner orders own-side conflicts | 11 Same time |
 | CONFLICTION | both teams setting the same value: "it remains random"; simultaneous revives that set HP add together (up to Max); directly conflicting effects: player chooses | 11 Confliction |
@@ -133,7 +133,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | healing items dealing DMG | "If a healing item is used to deal DMG, it is instead treated as an attack item, and vice versa."; "If a healing item deals DMG instead of healing (such as with Chef Saltbaker), effects that increase healing (such as Toy Chica) increase that damage." | 11 Misc |
 | passive abilities | "abilities that happen automatically, without the player actively choosing to use it"; most are (WOF) | 11 Passives |
 | reaction | "When a play occurs, a player may choose to react to it with one of their items or abilities. When you react to something, the reaction happens before whatever you reacted to." | 12 |
-| reaction chain / resolve order | plays resolve in reverse; "anything that deals damage resolves last"; "Whatever was originally being reacted to within a reaction chain will always be resolved at the very end." | 12 |
+| reaction chain / resolve order | plays resolve in reverse; "anything that deals damage resolves last"; "If whatever was originally being reacted to deals damage, it will always be resolved at the very end." | 12 |
 | SPENDING | star points are spent when played; refunds when the target becomes invalid, or when the target dies before an attack resolves | 12 Spending |
 | NO TAKE BACKS | "A decision to attack or use an ability/item cannot be retracted if your opponent reacts to it in some way." | 12 |
 | targeted for negation | "If something is targeted for negation (or destruction, in the case of field cards), its owner cannot reactively activate any (AAT) effects on that card." | 12 Clarification; 22 |
@@ -141,10 +141,10 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | multi-use item | "goes back facedown or to the hand" after being played | 13 |
 | selling items | "During your turn you can sell items for points equal to their star level. You can also sell items that are facedown at any time."; not if previously used | 13 |
 | random item draw | draw from a copy of the full deck until an eligible item is found | 13 |
-| item types | "the symbol are the top left of an item that dictate how the items work. These items types cannot be manipulated." | 14 |
-| HEALING ("food") | "these items heal creatures. [machine] can eat food, but only get half the healing from it (its other effects are unchanged)." | 14 |
+| item types | "the symbols at the top left of an item that dictate how the item works. These item types cannot be manipulated." | 14 |
+| HEALING ("food") | "these items heal creatures. [machine] can eat food, but only get half the healing from it. Only “Heal” amounts are halved: MAX HP, status effects and other effects are unchanged. Food that names [machine] heals them in full" | 14 |
 | ATTACK (item) | "These items do damage, and count as an attack when used." | 14 |
-| NEGATION (item) | "These items “Negate” something, taking it out of play." | 14 |
+| NEGATION (item) | "These items “Negate” something." (see 22) | 14 |
 | SUPPORT | "general use items with various effects" | 14 |
 | COUNTER (item) | "can only be activated under certain conditions. These can only be used reactively."; discarded when all uses are spent | 14 |
 | INFLICTION (item) | "These items inflict a status effect and count as an infliction." | 14 |
@@ -162,9 +162,9 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | persistent (minion) | survives the parent's defeat and attaches to the next prime creature in the slot; alone in an empty slot it "must be killed for the game to be won by the opponent" | 15 |
 | the field | "The place that creatures are placed on is called the field, which is organized into 6 slots, 3 for each team." | 16 |
 | prime creature | "Prime creatures are the creatures that fill the slots: every creature that isn't a minion. A card with several forms or made of multiple creatures (like Mantis Lords) is one prime creature. Prime creatures yield points when defeated." | 16 |
-| PRIMARY FIELD (PF) | "the only field opponents can target by default, and the only field creatures can act in"; "everything in the Primary Field" = all 3 slots; "Active items are on the primary field, so something that hits everything on the PF hits them too. Something that hits all enemy creatures on the PF does not." | 16 |
+| PRIMARY FIELD (PF) | "the only field opponents can target by default, and the only field creatures can act in"; "“Everything on the PF” and “all creatures on the PF” mean both sides, your own included. A card that only hits the other side says “enemies” or “enemy creatures”."; "Active items are on the primary field, so something that hits everything on the PF hits them too. Something that hits all enemy creatures on the PF does not." | 16 |
 | SECONDARY FIELD | "Behind the primary field"; created when a protective minion or protective active item pushes a creature back; "By default this field cannot be targeted by opponents."; abilities only, no actions | 16 |
-| protectors | "All protectors in a field together, which is the field that the parent creature is not in" | 16 |
+| protectors | "All protective minions are in a field together, which is the field that the parent creature is not in" | 16 |
 | death (dies) | "When a friendly creature's HP reaches 0 it dies: its “On Death” effects proc (does not apply to creatures not on the field), it loses all status effects and all of its items are unequipped."; "If something revives it on the spot (such as a Life Shroom, or an (OD) ability that revives it or switches it to its next form), it is not defeated." | 17 On death |
 | defeat (defeated) | "A creature that dies and isn't revived on the spot is defeated, and goes to the graveyard on your side of the field."; "When a prime creature is defeated: your team gains points equal to that creature's star level, all non-persistent minions in that slot die, and the slot is empty so a new prime creature can be placed in it."; "Outside of “On Death” effects, anything that says a prime creature “dies” means it is defeated." | 17 Defeat |
 | revives | "Creatures that are revived from “On Death” effects only yield Points when they are defeated."; revived by other means: "Points are kept from it being defeated, but defeating the revived version awards 0 Points."; "its HP and all of its stats, abilities, charge and counters are reset to their base, unless otherwise specified." | 17 Revives |
@@ -185,7 +185,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | damage types together | "Multiple damage types can be applied to an instance of damage, combining their effects." | 21 |
 | NORMAL (damage) | "Reduced by the defense of the target." DMG - DEF | 21 |
 | PIERCING | "Ignores DEF." | 21 |
-| COUNTER (damage) | "Can only be dealt as retaliation to an attack, or by something that deals damage when it dies. Does not count as an attack, and can bypass abilities and protective minions as a result." The "when it dies" part is the owner's ruling of 2026-11-01 | 21 |
+| COUNTER (damage) | "Dealt as retaliation to an attack, by something that deals damage when it dies, or when a card says CDMG. Immunity to CDMG stops all of it. Does not count as an attack, and can bypass abilities and protective minions as a result." The "when it dies" part is the owner's ruling of 2026-11-01 | 21 |
 | LIFE STEAL | "DMG dealt after DEF is healed before the attack resolves, with a percent scalar where 100% is 1:1, 50% is 1:2, 200% is 2:1" | 21 |
 | SHOCKWAVE | "Deals damage to all enemy targets on the primary field aside from the original target, and also the secondary field slot behind the main target (This does not count as an attack)." | 21 |
 | TRUE DAMAGE | "Ignores DEF, and cannot be negated, redirected, or reduced by any means." | 21 |
@@ -259,7 +259,6 @@ The chapters name these but do not define them, except as noted. The effect text
 | refresh (on cards) | Cave Of The Past "All 🕐time-based effects and abilities do not refresh."; Tainted Bethany "Refresh the first ability."; Hot Spring, The Kestrel, The Maverick, Warcraftian Druid | older word for becoming usable again. Ch 02 now says "fully charged"; of refresh only the status effect sense (ch 19) remains in the chapters |
 | time based (on cards) | Time Riddle (cooldown tags as examples), Energy Ritual "time-based and (XPG) abilities", Cave Of The Past | the 🕐 tags of ch 02 |
 | cooldown (of an equip) | 14 "regardless of if the item has negative effects or is on cooldown"; Stalwart Shell "Unequipping this item resets its cooldown" | ch 11 gives abilities a cooldown; what an equip's is goes unsaid |
-| tier (of a debuff) | 11 ("cure a tier 2 debuff") | the debuff card's star level |
 | proc | 10, 11, 17, 19, 21 | to trigger or activate |
 | instance | 07, 10, 19, 21 | one application of damage or healing |
 | on-hit effects | 10, 12, 22 | effects applied by an attack (see "on attack") |

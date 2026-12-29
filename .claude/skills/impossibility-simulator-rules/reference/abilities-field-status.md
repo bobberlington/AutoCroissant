@@ -32,7 +32,7 @@ hand.
 ## 8. The field and field cards
 
 Each slot splits into a PRIMARY FIELD, "the only field opponents can target by default, and the only field creatures can act in"
-("everything in the Primary Field" = all 3 slots), and a SECONDARY FIELD that exists only when a protective minion or protective active
+("everything on the PF" and "all creatures on the PF" = both sides; "enemies" = the other side only), and a SECONDARY FIELD that exists only when a protective minion or protective active
 item pushes a creature back: "By default this field cannot be targeted by opponents", abilities but no actions; it comes forward when no
 protective minions or protective active items are left in the primary field; the parent may swap fields with its protective minions once
 per turn if no action was used in the slot (16). All protectors share one field; minions summoned by minions attach to the slot's prime

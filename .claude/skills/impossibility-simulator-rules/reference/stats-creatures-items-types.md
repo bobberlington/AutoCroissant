@@ -27,7 +27,7 @@ table's 120 computed cells (6 change columns x 20 base values) are exactly "near
 DEF can't go below 0. MAX HP can't be reduced below 1 bar (2 HP)." Damage rounds up: 3.25 → 3.5 (10).
 
 **Attacks** (10): a creature's attack action, an attack item, or an ability dealing DMG separate from ATK. "Attacks deal ATK - DEF in
-damage", primary field only by default. "Creatures with 0 ATK cannot declare an attack (of any type)." "Damage from abilities and
+damage", primary field only by default. Creatures with 0 ATK can attack. "Damage from abilities and
 item effects cannot trigger counter damage as retaliation. Attacks from abilities cannot trigger counter items." COMBO DAMAGE:
 attacker has "TWICE THE SPEED VALUE" of the target → x1.5; "TRIPLE" → doubled (reading these as "at least 2x / 3x" is an inference,
 not chapter text). Examples: A (ATK 7, SPD 4) hits B (DEF 1, SPD 4): 7 − 1 = 6, B at 4/10. C (ATK 7, SPD 6) hits D (DEF 1, SPD 3): 6
@@ -81,7 +81,7 @@ Ability-summoned items come from the auxiliary items deck (04). Star points are 
 |---|---|---|
 | HEALING ("food") [Heal] | heal creatures; a machine gets half the healing (2026-12-28) | 35 |
 | ATTACK [Attack] | "do damage, and count as an attack" | 16 |
-| NEGATION [Negation] | "These items “Negate” something, taking it out of play" | 5 |
+| NEGATION [Negation] | "These items “Negate” something" | 5 |
 | SUPPORT [Support] | "general use items with various effects" | 30 |
 | COUNTER [Counter] | conditional, "can only be used reactively"; often multi-use | 9 |
 | INFLICTION [Infliction] | inflict a status effect; count as an infliction | 10 |
@@ -124,7 +124,7 @@ tokens mark "if a creature type changes" (04).
 |---|---|
 | NORMAL | "DMG - DEF" |
 | PIERCING | "Ignores DEF" (status DMG and sneak attacks are piercing) |
-| COUNTER (CDMG) | "Can only be dealt as retaliation to an attack, or by something that deals damage when it dies"; not an attack; bypasses abilities and protective minions; "Damage from abilities and item effects cannot trigger counter damage as retaliation" |
+| COUNTER (CDMG) | "Dealt as retaliation to an attack, by something that deals damage when it dies, or when a card says CDMG. Immunity to CDMG stops all of it."; not an attack; bypasses abilities and protective minions; "Damage from abilities and item effects cannot trigger counter damage as retaliation" |
 | LIFE STEAL | DMG after DEF is healed before the attack resolves; 100% = 1:1, 50% = 1:2, 200% = 2:1 |
 | SHOCKWAVE | all other enemy targets on the primary field plus the secondary slot behind the target; not an attack |
 | TRUE DAMAGE | ignores DEF; cannot be negated, redirected or reduced |

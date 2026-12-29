@@ -43,7 +43,6 @@ conversion table).
 | Proc / instance | trigger / one application of damage or healing (never defined) |
 | Reaction | a play that resolves before what it answers (12) |
 | Swap out / in | creature back to hand, another in; 2 points as its turn is about to start; cannot change turn order (08) |
-| Tier (debuff) | its star level (inference) |
 | Time based 🕐 | every 🕐 tag: (XCD), (Y/XCD), (XGCD), (Y/XGCD), (BOT), (ENDT), (BOGT), (ENDGT) (02) |
 | Uses (XU) | X use(s) per full charge; no (XU) = 1 (02, 11, 23) |
 | Recharge, usages | the cards' words for charge and remaining uses (Michael, Energy Ritual, The Bank) |
@@ -91,21 +90,32 @@ place (08, 04); swapping out cannot change turn order (08); dying vs being defea
 creature (16) and base stats (07) defined; the cooldown tags and charge, so how a cooldown counts, (XCD) implying (OYT), (XGCD) implying (AAT), when uses
 refill, the -1 of (-1/1GCD), and which tags are time based and multi turn (02, 11, 23); multi-hit attacks are one attack (10); active items sit in a slot
 on the primary field (14, 16); damage from abilities and item effects cannot trigger counter damage as retaliation (10, 21); damage dealt when something
-dies IS counter damage (21; owner ruling, the poll's result was lost); 0 ATK cannot declare an attack (10); sneak attacks are 25% of ATK, plus 1; minions' are 25% without the +1 (10); (XU) has its own USES group (02, 23); Max HP decrease rules (07); items not on creatures in hand or graveyard (13); secondary field untargetable by
+dies IS counter damage (21; owner ruling, the poll's result was lost); sneak attacks are 25% of ATK, plus 1; minions' are 25% without the +1 (10); (XU) has its own USES group (02, 23); Max HP decrease rules (07); items not on creatures in hand or graveyard (13); secondary field untargetable by
 opponents (16); 5★ minions not targetable by minion effects, bare "summon" (15); no inheriting equip abilities (14); targeted for negation or field card
 destruction: no (AAT) reaction with that card's effects (12, 22); field cards are not items apart from paying star points (18); actions only (OYT) (09);
 Toy Chica + Chef Saltbaker (11); "field item" is now "field card" in the chapters, the ban list and the TTS save.
 
 **Owner rulings 2026-11-01, later (now in 14, 15, 22):** minions are tied to their parent creature (the creature they are on), not their summoner, and a summoner can occasionally summon onto another creature; a defeated parent's minions die unless persistent. A creature's innate abilities and its equip's are separate (Sword of Aeons grants lifesteal; the creature has none innately), and negating a creature does not negate its equipped items.
 
+**Owner rulings 2026-12-28 (all 75 questions of `docs/Finished/session-2026-12-28/rules-questions.md` answered; in the chapters):** the card beats the book (06).
+04 costs can't take you below 0, stealing can; opposing slot = same lane, other side. 05 a stolen shop item is restocked. 07 four numbers are bars, comparing stats
+compares bars, paid or stolen HP isn't damage, a DEF marker is 0.5, a stat change with no end lasts until defeated or revived. 08 a "turn" on a card is its creature's
+(field card: global); SP set to 7 before (BOGT); hand creatures keep everything; "can't swap out" can't be forced. 09 a summoned creature gets its action;
+controlling a turn; reacting in phase 3. 10 0 ATK can attack; on-hit effect defined; hitting everything misses the untargetable; intercept only what is aimed at
+your team. 11 (OFS)/(BOGT) once; until (ENDT) = the affected creature's own turn; copied = stolen; a Life Shroom revives the current form. 12 only damage waits for
+the end of a chain. 13 known item, multi-use items cost SP each use. 14 negative effect; an active item protects only if it says so. 15 resummon. 16 friendly, "on
+the field", both sides unless "enemies". 17 kill = defeat; dead = in either graveyard; changing form keeps everything. 18, 22 field cards: global turns, negation
+before (BOGT), a replaced one to its owner's hand. 19 cleanse = all stacks, new immunity cleanses, Frozen by upgrade 1 turn. 20 machines eat at half, girl = when
+defeated. 21 true damage beats immunity, lifesteal without overkill. 22 negated items go back where they were before being played; "cannot be negated" still falls to
+true negation; only the damage negated = the rest happens.
+
 Tensions left in the text:
 - Prime creature (16) and base stats (07) are our wording from Discord discussion, no official text.
 - Ch 12's pictures show old card text (§3).
 
-Undefined: "tier"; "proc", "instance", "on-hit", "reactively", "innate actions/type"; "cleanse" (card word); "N.M.E."; the "Don't be stupid" rule.
+Undefined: "proc", "instance", "reactively", "innate type"; "N.M.E."; the "Don't be stupid" rule.
 
 Silent: how a hand is built from the full or developer/baseline decks (new players draw from the simple-version decks, 04); hand limits; summoning from hand
 except to fill an empty slot; whether creatures in hand must be defeated to win; starting BRICKS; how health lost and star level count for a slot with several
-creatures on the primary field (08); whether combo damage applies to sneak attacks or ability DMG; unspent star points (implied lost); "one ACTION" (09) vs "2
-innate actions" (11) and Inspired (+1 Action); "5+ star creatures" vs decks topping out at 5★; COUNTER as item type (14) vs damage type (21); the
+creatures on the primary field (08); whether combo damage applies to sneak attacks or ability DMG; unspent star points (implied lost); "5+ star creatures" vs decks topping out at 5★; COUNTER as item type (14) vs damage type (21); the
 `Auxiliary/Creatures/` cards; status effects are defined only on cards (the book names ~22 of 64).
