@@ -77,8 +77,9 @@ The edit pipeline (`commands/card_bake.py`, docs/EDIT_PIPELINE_DESIGN.md) bakes 
 - **An Ability's outline stays on the card (2026-12-29, `psd_edit.outline_on`):** letters on the card with their outline past a
   side the old text's cleared (Paralyzed's comma) move the lone Ability layer across by at most the outline (+6 px), after
   `fit_below`; letters off the card are set smaller as before, not moved (moved at its size, Burning's text ran onto the art).
-  The verdict keeps the px (`ability_moved`) and the next edit moves it back first. Not moved: wider than the card with its
-  outline (Kabula), off that side already, onto more of the design, stacked or with copies.
+  The verdict keeps the px (`ability_moved`) and the next edit moves it back first. Wider than the card with its outline:
+  one FIT_STEP smaller (owner 12-29, `outline_fit`), then moved. Left: off that side already (the card maker's), onto more
+  of the design, a box that wraps as wide again, stacked or with copies. The mock-up does the same (`pointFit`).
 - **Content flags (owner 2026-10-24 ~18:30, same branch; the soft ones told nowhere since 2026-11-07, `psd_edit.SOFT_NOTE`):**
   "In general I do not want to refuse bakes": the editor
   previewed the edit, so a content problem bakes best-effort and is told as `<code>: <field>: <why>` in the bake report,

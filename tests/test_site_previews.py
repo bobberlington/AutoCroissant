@@ -578,6 +578,45 @@ out([run("aaa ccc ddd eee", bare), run("aaa ccc ddd eee", null)[0], run("aaa ccc
     assert out == [["wrap", 200, 0], "lines", "lines"]
 
 
+def test_a_one_line_ability_is_sized_and_placed_as_the_bake(tmp_path):
+    """A status effect's line (point text) with words typed in, as psd_edit fit_below, ink_beyond, outline_fit and
+    outline_on set it: at its size while it fits; smaller by 0.94 where it runs off the card or onto the art beside the
+    old text, its baseline rising with its shift; one step more where only its outline is too wide; else across for the
+    outline. A letter is half its size wide; the card is 200 px, its art white right of x = 170 and left of 30."""
+    lib = tmp_path / "assets"
+    lib.mkdir()
+    for file in ASSETS.glob("*.js"):
+        (lib / file.name).write_text(file.read_text(encoding="utf-8") + ("\nexport { drawText };" if file.name == "mockup.js" else ""), encoding="utf-8")
+    script = tmp_path / "point.mjs"
+    script.write_text("""
+const W = 200, H = 60, seen = [], canvas = (w, h, art) => { let T = [0, 0]; const st = [], ink = [], o = { font: "10px x", letterSpacing: "0px",
+  save() { st.push([...T]); }, restore() { T = st.pop() || [0, 0]; }, translate(x, y) { T = [T[0] + x, T[1] + y]; }, scale() {},
+  measureText(t) { const z = parseFloat(o.font), n = [...t].length * z / 2; return { width: n, actualBoundingBoxLeft: 0, actualBoundingBoxRight: n, actualBoundingBoxAscent: 0.7 * z, actualBoundingBoxDescent: 0 }; },
+  fillText(t, x, y = 0) { const z = parseFloat(o.font); [...t].forEach((c, i) => { if (c.trim()) ink.push([T[0] + x + i * z / 2, T[1] + y - 0.7 * z, T[0] + x + (i + 1) * z / 2, T[1] + y, z]); }); if (art) seen.push([t, z]); },
+  getImageData(x, y, cw, ch) { const data = new Uint8ClampedArray(cw * ch * 4); for (let r = 0; r < ch; r++) for (let q = 0; q < cw; q++) { const j = (r * cw + q) * 4, X = q + x, Y = r + y;
+    if (art) { const v = art(X, Y); data.set([v, v, v, 255], j); } else if (ink.some(b => X + 0.5 >= b[0] && X + 0.5 < b[2] && Y + 0.5 >= b[1] && Y + 0.5 < b[3])) data[j + 3] = 255; } return { data, width: cw, height: ch }; } };
+  const c = { get width() { return w; }, set width(v) { w = v; ink.length = 0; T = [0, 0]; }, get height() { return h; }, set height(v) { h = v; ink.length = 0; } };
+  o.canvas = c; o.ink = ink; const g = new Proxy(o, { get: (q, k) => q[k] ?? (() => {}), set: (q, k, v) => (q[k] = v, true) }); c.getContext = () => g; return c; };
+globalThis.document = { createElement: () => canvas(1, 1, null) };
+const m = await import(process.argv[2]);
+const measure = Object.assign((t, z) => [...t].length * z / 2, { label: null, track: 0, hx: 1, fb: 0, cap: z => [0.7 * z, 0] });
+const run = (old, text, { plain = false, x0 = 100 - old.length * 5, edge = 0 } = {}) => {
+  const ctx = canvas(W, H, plain ? () => 0 : x => (x >= 170 || x < 30 ? 255 : 0)).getContext(), z = 20, glyphs = [...old].map((c, i) => [i, x0 + i * 10, x0 + i * 10, x0 + i * 10 + 10]).filter(g => old[g[0]].trim());
+  const x1 = x0 + old.length * 10, layer = { layer: "Text/Ability", id: 1, text: old, px: z, box: [x0, 36, x1, 50], stroke: [0, 0, 0, edge] };
+  const plate = { id: 1, text: old, lines: [[0, old.length, 50, x0, x1, 36, 50, 2]], glyphs, frame: null };
+  const job = { role: "ability", text, old, area: { box: [0, 36, W, H] }, found: { box: [x0, 36, x1, 50], lines: [[x0, 36, x1, 50]], align: "center" }, size: z, colours: null, fam: "x", layer, fr: null, measure, icons: {}, one: null,
+    colors: null, statuses: [], ink: null, kc: 1, fills: null, card: new Uint8ClampedArray(W * H * 4), geo: { c: plate, box: [0, 30, W, 56], fx: [] } };
+  ctx.ink.length = 0; m.drawText(ctx, job, new Map(), W); const b = ctx.ink;
+  return [+(b.at(-1)[4] / z).toFixed(3), Math.round(Math.min(...b.map(q => q[0]))), Math.round(Math.max(...b.map(q => q[2]))), Math.round(b.at(-1)[3])]; };
+process.stdout.write(JSON.stringify([run("aaaa aaaa", "aaaa bb aaaa", { plain: true }), run("aaaa aaaa", "aaaa bbbbbbbbbbbbb aaaa", { plain: true }), run("aaaa aaaa", "aaaa bbbbbb aaaa"),
+  run("aaaa aaaa", "aaaa bbbbbbbbb aaaa", { plain: true, edge: 8 }), run("aaaa aaaa", "aaaa bbb aaaa", { plain: true, x0: 25, edge: 8 })]));
+""", encoding="utf-8")
+    done = run_process(["node", str(script), (lib / "mockup.js").as_uri()], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [          # [scale, the drawn ink's left, right, baseline]: at its size the typed word's alone
+        [1, 90, 110, 50], [0.831, 4, 196, 48], [0.884, 29, 171, 49], [0.94, 11, 189, 49], [1, 58, 88, 50]]
+
+
 def test_a_growing_ability_measures_its_room_on_the_cards_lines(tmp_path):
     """geoRoom: the new lines on the card's own baselines (the first gone line's, its step), the lines after moved down by
     the added lines, the floor the inked lines' lowest bottom; a blank line is no ink (low: the lowest inked baseline)."""

@@ -6219,6 +6219,40 @@ def _back_on_dx(psd: PSDImage, layer) -> int:
     return edge - x0 if x0 < edge else psd.width - edge - x1
 
 
+def _outline_off(psd: PSDImage, layer, old: Optional[tuple]) -> Optional[tuple]:
+    """The px left of and right of an Ability's outline (negative: off the card), its letters on the card and the outline
+    off a side the old text's (old: its _ink_extent) cleared; None: not so, or a layer that clips, is clipped to or masked."""
+    now, edge = _ink_extent(layer), _stroke_reach(layer)
+    if now is None or old is None or layer.clipping or _clip_chain(layer) or layer.has_mask() or layer.has_vector_mask():
+        return None
+    left, right = now[0] - edge, psd.width - edge - now[2]
+    cut = left < 0 <= old[0] - edge or right < 0 <= psd.width - edge - old[2]
+    return (left, right) if cut and now[0] >= 0 and now[2] <= psd.width else None
+
+
+def outline_fit(psd: PSDImage, layer, old: Optional[tuple], fonts, draw, check):
+    """
+    An Ability whose letters fit on the card but not with their outline (owner 12-29: "Set it a bit smaller"), one FIT_STEP
+    smaller: enough for any line that is on the card. Not where a box's text wraps as wide again, it would print over more
+    of the design (check: fit_below's), or it has tabs.
+
+    Returns:
+        The engine's report at that size; None: left at its size
+    """
+    room = _outline_off(psd, layer, old)
+    if room is None or sum(room) >= 0 or "\t" in layer.text:
+        return None
+    runs, printed = size_runs(layer), _over_px(check())
+    set_sizes(layer, runs, FIT_STEP)
+    report, now, edge = layer.rasterize(fonts=fonts), _ink_extent(layer), _stroke_reach(layer)
+    if now and now[2] - now[0] + 2 * edge <= psd.width and _over_px(check()) <= printed \
+            and not _ink_off_canvas(layer, psd.width, psd.height):
+        return report
+    set_sizes(layer, runs, 1.0)
+    draw()
+    return None
+
+
 def outline_on(psd: PSDImage, layer, old: Optional[tuple], check) -> int:
     """
     An Ability at the size fit_below left it, its letters on the card and their outline off a side the old text's cleared
@@ -6229,13 +6263,10 @@ def outline_on(psd: PSDImage, layer, old: Optional[tuple], check) -> int:
     Returns:
         The px moved (0: not moved)
     """
-    now, edge = _ink_extent(layer), _stroke_reach(layer)
-    if now is None or old is None or layer.clipping or _clip_chain(layer) or layer.has_mask() or layer.has_vector_mask():
+    room = _outline_off(psd, layer, old)
+    if room is None or sum(room) < 0:
         return 0
-    left, right = now[0] - edge, psd.width - edge - now[2]
-    cut = left < 0 <= old[0] - edge or right < 0 <= psd.width - edge - old[2]
-    if not cut or left + right < 0 or now[0] < 0 or now[2] > psd.width:
-        return 0
+    left, right = room
     dx, printed = -left if left < 0 else right, _over_px(check())
     nudge(layer, dx, 0)
     if _over_px(check()) > printed:
@@ -6733,6 +6764,10 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
             rose, up = risen, lifted + up
         report = again or report
         if slides:                              # at the size it prints, its outline on the card
+            less = fitted * FIT_STEP >= FIT_MIN and outline_fit(psd, layer, extent, fonts, draw if fitted == 1 else
+                                                                lambda: layer.rasterize(fonts=fonts), check)
+            if less:
+                report, fitted = less, fitted * FIT_STEP
             slid += outline_on(psd, layer, extent, check)
     elif up:
         nudge(layer, 0, -up)

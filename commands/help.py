@@ -33,13 +33,12 @@ card_commands = {
     "/query <query> [as_of]":                "Posts a card by name, title or alias (closest match if none; a rulebook chapter or section's title links it; a terms index word: its meaning; ban list: the banned cards); as_of: the card on a date.",
     "/website":                              "Links the card website.",
     "/query_ability <query> [limit] [howmany]": "Posts the cards matching text or conditions (syntax below); howmany: just the count.",
-    "/query_rulebook <search_text> [limit]": "Quotes the rulebook lines holding the text, by chapter and section (the ban list too); "
+    "/query_rulebook <search_text> [limit]": "Quotes the rulebook lines holding the text (else all its words), by chapter and section (the ban list too); "
                                              "a section's title brings its rules; an abbreviation (SP, OS) only as a word; "
-                                             "words no line has together: the lines with all of them (cooldown negated); "
                                              "multi hit also finds multi-hit, "
                                              "defensive minion and buff stack their icons; "
                                              "a terms index word gets its meaning; "
-                                             "a card's name with no lines points to its card.",
+                                             "a card's name: its card.",
     "/sync_emojis [refresh] [prune]":        "Uploads the icons in Types/ as the bot's emojis (admin).",
     "Query syntax":                          "\n  \"exact text\" or 'exact text'  !not  a | b  a & b  has:alias"
                                              "\n  hp>5  def<=10  atk==3  spd>=7  stars<6  total>=25"

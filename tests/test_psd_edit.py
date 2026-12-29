@@ -2615,6 +2615,23 @@ def test_an_ability_moves_across_to_keep_its_outline_on_the_card(clone, parser, 
     assert edit.fit < 1 and abs(edit.moved) <= edge and pe.real_notes(edit.notes) == []
 
 
+def test_an_ability_too_wide_with_its_outline_is_set_smaller(clone, parser, chart, monkeypatch):
+    """12-29 ("Set it a bit smaller"): letters that fit on the card with an outline that doesn't, one FIT_STEP smaller, the
+    whole outline on it; the letters off the card too: as before."""
+    psd = PSDImage.open(_card(clone, AFRAID)[0])
+    layer = pe.ability_layer(psd)
+    text = layer.text.replace("affect", "affect any more")
+    monkeypatch.setattr(pe, "_stroke_reach", lambda layer: 0)
+    first = pe.set_text_layer(psd, "ability", text, str(clone / pe.FONTS_DIR), chart, "Afraid", parser)
+    plain = pe._ink_extent(layer)[2] - pe._ink_extent(layer)[0]
+    psd = PSDImage.open(_card(clone, AFRAID)[0])
+    layer, edge = pe.ability_layer(psd), (psd.width - plain) // 2 + 4
+    monkeypatch.setattr(pe, "_stroke_reach", lambda layer: edge)
+    edit = pe.set_text_layer(psd, "ability", text, str(clone / pe.FONTS_DIR), chart, "Afraid", parser)
+    x0, _, x1, _ = pe._ink_extent(layer)
+    assert edit.fit == pytest.approx(first.fit * pe.FIT_STEP) and x0 >= edge and x1 + edge <= psd.width
+
+
 def test_an_ability_off_the_card_moves_up(clone, parser, chart, tmp_path, monkeypatch):
     """11-08: an added line no size fits (fit_below) ran off the card's bottom, unseen (46 cards). The Ability moves up
     until its last line ends where the old one did, TySh and raster together, through every gate (Krabby Patty's, no
