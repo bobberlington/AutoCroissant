@@ -84,7 +84,7 @@ bot ran the updater itself after `/update_stats`; this Action replaced that.
   `WebRequest` is undocumented: an error or a throw tells the host, no answer at all only the click. Turn markers cycle
   from one `onObjectRotate`. No Lua patterns over long text (MoonSharp "pattern too complex"). Nothing has run in TTS
   itself yet; `TTS/checks/lua_mock.py` tests it (since 10-30).
-- **Checks:** `TTS/checks/` (its README: what each checks, interpreters, variables). `run_all.py` runs all 13 on the
+- **Checks:** `TTS/checks/` (its README: what each checks, interpreters, variables). `run_all.py` runs all 14 on the
   save, 4 at a time, in about 30-35 s (card_sync_steps.py in four parts, the slow checks started first; TC b9111bf5,
   2026-11-22): structure, drift against 954a31fc (`drift.py` BASELINE, moved by each deliberate hand edit; it reads Global.lua at
   `TTS_REF`, default the save's own commit (an older checkout or a work branch's merge-base; with the contents checks, the website's

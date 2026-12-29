@@ -47,12 +47,12 @@ After the series, a section's title and a lost Morgue card (below), a text no ca
 of a chapter's title (3+ letters; hyphens and underscores as spaces; the shortest title) gets that chapter too, with
 the ability pointer a guess had (`_offered_chapter`, 2026-11-20: 'shop' 5. Shops, 'type' 14. Item Types, 'item' over
 MDW/Assets/Holders/Item.png).
-Not inside a word or with spaces removed: 'emty' stays Empty's guess, 'ions' a miss; 'minion' guesses Minion
-Dematerializer (a card holds it).
+Not inside a word or with spaces removed: 'emty' stays Empty's guess, 'ions' a miss; 'minion' and 'bar'
+are terms and give their meaning, no longer Minion Dematerializer or Barry The Barrel.
 Last before a guess or "No card found!", a term of the website's terms index or one of its spellings (cards.json `terms`,
 read with the ban list: `term_words`; case aside, spaces and hyphens alike, an s after it) gets its words, its rulebook
 section's button (a term with its own text: its place on `#/terms`) and the ability pointer a guess had (`_term`,
-2026-12-28: "**Counter damage** (terms index): Can only be dealt as retaliation ..."; logs `Search term:`); no `terms`, or a
+2026-12-28: "**Counter damage** (terms index): Dealt as retaliation ..."; logs `Search term:`); no `terms`, or a
 term whose section is gone: as before.
 A Morgue card (a PNG cards.json `morgue` lists: its "Card page" too) or one under MDW/Unfinished/ gets a line above
 the picture (`_out_of_play`, 2026-11-12): "**White Palace** is retired: in MDW/The Morgue since 2026-10-22, out of

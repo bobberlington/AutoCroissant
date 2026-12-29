@@ -30,14 +30,14 @@ text_commands = {
 }
 
 card_commands = {
-    "/query <query> [as_of]":                "Posts a card by name, title or alias (closest match if none; a rulebook chapter or section's title links it; a word of the terms index: its meaning; ban list: the banned cards); as_of: the card on a date.",
+    "/query <query> [as_of]":                "Posts a card by name, title or alias (closest match if none; a rulebook chapter or section's title links it; a terms index word: its meaning; ban list: the banned cards); as_of: the card on a date.",
     "/website":                              "Links the card website.",
     "/query_ability <query> [limit] [howmany]": "Posts the cards matching text or conditions (syntax below); howmany: just the count.",
     "/query_rulebook <search_text> [limit]": "Quotes the rulebook lines holding the text, by chapter and section (the ban list too); "
                                              "a section's title brings its rules; an abbreviation (SP, OS) only as a word; "
                                              "multi hit also finds multi-hit, "
                                              "defensive minion and buff stack their icons; "
-                                             "a word of the terms index gets its meaning too; "
+                                             "a terms index word gets its meaning; "
                                              "a card's name with no lines points to its card.",
     "/sync_emojis [refresh] [prune]":        "Uploads the icons in Types/ as the bot's emojis (admin).",
     "Query syntax":                          "\n  \"exact text\" or 'exact text'  !not  a | b  a & b  has:alias"
@@ -45,7 +45,7 @@ card_commands = {
                                              "\n  type==creature  series==kirby  subseries~door  alias~clot  (== or = exact, ~ contains)"
                                              "\n  series== and series~ find a subseries too"
                                              "\n  types==fire: any one type; type==status effects: a kind by its label too"
-                                             "\n  immune:poison, immune:any: cards immune to a debuff by type or ability, or giving immunity"
+                                             "\n  immune:poison, immune:any: immune to a debuff, or giving immunity"
                                              "\n  created>=2025, 2023-10 or 2021-06-01; values with & or | in quotes"
                                              "\n  damage/DMG, defense/DEF, speed/SPD, health/HP, star points/SP,"
                                              "\n  primary field/PF, counter damage/CDMG find each other;"

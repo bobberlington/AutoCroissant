@@ -496,6 +496,14 @@ def test_help_covers_every_command():
     assert documented == set(_registered()) and len(documented) == 42
 
 
+def test_help_card_is_one_message(monkeypatch):
+    """1978 characters went out as two messages, split inside a sentence (review of 2026-12-28)."""
+    sent = []
+    monkeypatch.setattr(help_module, "queue_long_message", lambda interaction, text: sent.append(text))
+    help_module.print_help(None, "card")
+    assert len(sent[0]) <= utils.BREAK_LEN, len(sent[0])
+
+
 def test_a_space_named_png_takes_the_underscore_lookups():
     """N.M.E/Black Hole.png (13 card files use spaces): Card Edits.json aliases and printed titles build underscore
     keys, which find it too."""
