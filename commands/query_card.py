@@ -53,11 +53,13 @@ KIND_NAMES = {"field card": ("field",), "minion": ("minion",), "item": ("item",)
               "debuff": ("debuff",), "status": ("buff", "debuff"), "status effect": ("buff", "debuff")}
 SYNONYMS = {"damage": "dmg", "dmg": "damage", "defense": "def", "def": "defense", "speed": "spd", "spd": "speed",
             "health": "hp", "hp": "health", "star points": "sp", "sp": "star points", "primary field": "pf",
-            "pf": "primary field", "counter damage": "cdmg", "cdmg": "counter damage"}   # either finds both (rulebook)
+            "pf": "primary field", "secondary field": "sf", "sf": "secondary field", "counter damage": "cdmg",
+            "cdmg": "counter damage"}                    # either finds both (rulebook)
 TIMINGS = {"on your turn": "oyt", "at any time": "aat", "beginning of turn": "bot", "end of turn": "endt",
            "beginning of global turn": "bogt", "end of global turn": "endgt", "on first summon": "ofs", "on summon": "os",
            "on death": "od", "while on field": "wof", "perpetual": "(p)"}   # a timing's words also find its tag
-SHORT = {"sp": "star points", **{tag: words for words, tag in TIMINGS.items() if tag != "(p)"}}   # typed alone: a word (os, not 'cost')
+SHORT = {"sp": "star points", "sf": "secondary field",   # typed alone: a word (os, not 'cost')
+         **{tag: words for words, tag in TIMINGS.items() if tag != "(p)"}}
 AFTER_NUMBER = {"attack": "atk", "atk": "attack"}       # only after a number (+1 attack: +1 ATK); attack alone stays a word
 SYNONYM_WORDS = compile(r"\b(" + "|".join(sorted([*SYNONYMS, *TIMINGS], key=len, reverse=True))   # longest first
                         + "".join(r"|(?<=[\d%] )" + word for word in AFTER_NUMBER) + r")\b")
@@ -217,14 +219,15 @@ def _holds(words: tuple, run: tuple) -> bool:
 
 
 def series_note(note: tuple) -> str:
-    """A series or type fallback's note (search.js seriesNote): No card's text has “x”: the series A and B; the type
-    nme (types==nme)."""
-    text, ser, sub, kinds = note
+    """A series, type or term fallback's note (search.js seriesNote): No card's text has “x”: the series A and B; the
+    type nme (types==nme); the cards printing the term Life steal."""
+    text, ser, sub, kinds, *printed = note
     both = lambda xs: xs[0] if len(xs) < 2 else ", ".join(xs[:-1]) + " and " + xs[-1]
     kinds = [f"{t} (types=={t})" for t in kinds]
     return f"No card's text has \u201c{text}\u201d: " + " and ".join(
         f"the {kind} {both(xs)}" for kind, xs in (("series", ser), ("subseries", sub),
-                                                 ("types" if len(kinds) > 1 else "type", kinds)) if xs)
+                                                 ("types" if len(kinds) > 1 else "type", kinds),
+                                                 ("cards printing", printed)) if xs)
 
 
 def ban_list_text(banlist: dict) -> str:
@@ -872,6 +875,27 @@ class CardRepository:
             notes.append((text, (), (), sorted({t.replace("_", " ") for t in names})))
         return df[each.map(lambda ts: isinstance(ts, (list, tuple)) and any(t in names for t in ts)).astype(bool)]
 
+    def _by_term(self, text: str, notes: Optional[list]) -> Optional[DataFrame]:
+        """A plain term no card has that is a term of the terms index or a spelling (term_words: 'life steal', 'negating'):
+        the cards that have it without its s ('unequips': unequip), else whose ability prints that term (whole words, the
+        longest first; abilities are lowercase here, so PF is found as pf too), noting (text, (), (), (), what they print)
+        (search.js byTerm); else None."""
+        df, terms = self.cards_dff, self.terms
+        name = terms.get(_term_key(text), ("",))[0]
+        if not name:
+            return None
+        one, printed = text[:-1], f"\u201c{text[:-1]}\u201d"
+        cards = self.ability_search_engine(one, near=False, by_series=False) if text.endswith("s") else df[:0]
+        if cards.empty:
+            words = "|".join(r"(?:[^\S\n]+|-)".join(map(escape, key.split(" "))) for key in sorted(terms, key=len, reverse=True))
+            word, printed = compile(rf"(?<![a-z0-9_'\u2019])(?:{words})(?![a-z0-9_])"), f"the term {name}"
+            cards = df[df["ability"].map(lambda a: any(terms[_term_key(w)][0] == name for w in word.findall(a))).astype(bool)]
+        if cards.empty:
+            return None
+        if notes is not None:
+            notes.append((text, (), (), (), printed))
+        return cards
+
     def _immune_to(self, name: str) -> DataFrame:
         """The cards immune to the debuff name is, else to one it starts (froz), or to any (immune.js immuneTest)."""
         df, held = self.cards_dff, self._immune
@@ -905,7 +929,7 @@ class CardRepository:
             near: a text term no card has finds the closest abilities (attrs near); inside &, | and ! it finds nothing,
                 as on the website
             notes: gets (term, series, subseries, types) for each text term no card has that finds series' cards by
-                words or a type's cards by its name
+                words or a type's cards by its name, and a fifth, what they print, when it finds a term's cards
             by_series: such a term may find those cards (off in a name typed with & or |: 'mario & luigi')
 
         Returns:
@@ -968,10 +992,11 @@ class CardRepository:
             pattern = ability
             found = found | self._hay[9].str.contains(pattern, na=False).values
         exact_matches = self._with_pictures(found, pattern, ability)
-        if not len(exact_matches) and by_series:              # a series by words, else a type by name
-            series = self._by_series(ability, notes)
-            series = self._by_type(ability, notes) if series is None else series
-            exact_matches = exact_matches if series is None else series
+        if not len(exact_matches) and by_series:              # a series by words, else a type by name, else a term
+            for fallback in (self._by_series, self._by_type, self._by_term):
+                cards = fallback(ability, notes)
+                if cards is not None:
+                    return cards
         if len(exact_matches) or not near:
             return exact_matches
         # nothing has the text: near-whole abilities (a pasted ability with a typo), closest first
@@ -991,6 +1016,15 @@ class CardRepository:
         read = lambda a: a if printed or not (words := icon_words(a)) else f"{a}\n{words}"
         abilities = df["ability"].map(lambda a: read(" ".join(a.split())))
         return int(abilities.str.contains(self._text_pattern(term), na=False).sum())
+
+    def term_hits(self, text: str) -> tuple:
+        """(how many cards /query_ability text finds as a term of the terms index, what they print): _by_term; (0, "") when
+        it finds others."""
+        notes = []
+        if _term_key(text) not in self.terms or "ability" not in self.cards_dff:
+            return 0, ""
+        found = len(self.ability_search_engine(text.lower(), near=False, notes=notes))
+        return (found, notes[0][4]) if notes and len(notes[0]) > 4 else (0, "")
 
     def _fuzzy_labels(self, ability: str) -> Series:
         """Cards whose SequenceMatcher ratio with the query beats match_ratio: their ratios, in frame order."""
@@ -1029,13 +1063,18 @@ class CardRepository:
                 found.append((-score, last, name.lower(), name, title))
         return [(name, title) for *_, name, title in sorted(found)[:n]]
 
+    def _holding(self, word: str) -> bool:
+        """respelled's held: whether a card has the word as typed, a series' or type's too (_by_term's: another word)."""
+        notes = []
+        return not self.ability_search_engine(word, near=False, notes=notes).empty and not any(len(n) > 4 for n in notes)
+
     def respelled(self, text: str) -> Optional[tuple]:
         """A search no card meets with its misspelled words swapped for the cards' (respell; ties: on the most cards,
         second pictures aside): (that search, the cards it finds), or None (app.js respelled)."""
         hay = self._haystack()
         if self._spell[0] is not hay:
             self._spell = (hay, spell_counts(hay), *self._spell[2:])
-        fixed = respell(text, self._spell[1], lambda word: not self.ability_search_engine(word, near=False).empty)
+        fixed = respell(text, self._spell[1], self._holding)
         try:
             found = len(self.ability_search_engine(fixed, near=False)) if fixed else 0
         except QueryError:
@@ -1553,15 +1592,19 @@ def _term_after(query: str, text: str, more: Optional[list]) -> tuple:
 
 def _ability_note(query: str) -> tuple:
     """(' · N cards have "query" in their ability: /query_ability query', its website button) when cards' abilities hold
-    query; else ("", None)."""
-    hits = card_repo.ability_hits(query)
+    query, ' · N cards print the term Life steal: ...' when only its other spellings; else ("", None)."""
+    hits, printed = card_repo.ability_hits(query), ""
+    if not hits:
+        hits, printed = card_repo.term_hits(query)
     if not hits:
         return "", None
     text = " ".join(typed(query, quotes=True).split())
     shown = text if len(text) <= 60 else text[:59].rsplit(" ", 1)[0] + "…"      # a button label holds 80
     said = escape_markdown(shown)
-    return (f" · {hits} card{'s have' if hits > 1 else ' has'} \"{said}\" in {'their' if hits > 1 else 'its'} "
-            f"ability: /query_ability {said}"), [(f'Cards with "{shown}"', search_link("cards", text))]
+    have = (f"print{'s' * (hits == 1)} {escape_markdown(printed)}" if printed else
+            f"{'have' if hits > 1 else 'has'} \"{said}\" in {'their' if hits > 1 else 'its'} ability")
+    return (f" · {hits} card{'s' * (hits > 1)} {have}: /query_ability {said}",
+            [(f'Cards with "{shown}"', search_link("cards", text))])
 
 
 def _out_of_play(key: str) -> str:
@@ -2127,7 +2170,7 @@ def query_ability(interaction: Interaction,
         return
 
     found = f"Found {total_results} result{'s' * (total_results != 1)} for '{ability}'!"
-    if results.attrs.get("series"):                       # a term no card has: a series' or type's cards
+    if results.attrs.get("series"):                       # a term no card has: a series', type's or term's cards
         found = "".join(f"{series_note(n)}.\n" for n in results.attrs["series"]) + found
     if results.attrs.get("near"):                         # no card has the text: the closest abilities
         found = f"No card has the text '{ability}'; " + (f"{total_results} cards have a similar ability, closest first:"

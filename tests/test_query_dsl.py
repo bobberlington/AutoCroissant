@@ -259,6 +259,54 @@ def test_a_type_name_finds_its_cards(tmp_path):
          "No card's text has \u201cdebuffstack\u201d: the type debuffstack (types==debuffstack)"]]
 
 
+def test_a_term_no_card_prints_as_typed_finds_the_cards_printing_it(tmp_path, monkeypatch):
+    """A plain term no card's text has that is a term of the terms index or a spelling (life steal) finds the cards
+    printing that term (lifesteal; whole words, the longest term first), with a note, inside & and ! too; one a card has
+    without its s (unequips) only those cards; a term a card's text has, "quoted" text and no `terms` as before; in a
+    longer search such a word is still respelled. The bot and the website alike. /query's pointer counts them."""
+    cards = [dict(name="Edible", type="item", ability="+25% lifesteal damage."),
+             dict(name="Blade", type="item", stars=4, ability="LIFESTEAL. Negate an attack."),
+             dict(name="Leech", type="creature", ability="Lifestealing."),
+             dict(name="Snas", type="creature", ability="Ends in a true\nnegation. True negation."),
+             dict(name="Shell", type="item", ability="When equipping this: +1 DEF."),
+             dict(name="Sword", type="item", ability="Equip to a creature."),
+             dict(name="Hook", type="item", ability="Unequip an item.")]
+    terms = {"Life steal": {"x": "a", "also": ["lifesteal"]}, "Negate": {"x": "b", "also": ["negated", "negation"]},
+             "True negation": {"x": "c", "also": ["true negated"]}, "Equip": {"x": "d", "also": ["equipping", "unequip"]}, "Gone": {"x": ""}}
+    rows = [("life steal", {"Edible", "Blade"}), ("Life-Steals", {"Edible", "Blade"}), ("negated", {"Blade", "Snas"}),
+            ("true negated", {"Snas"}), ("equipping", {"Shell"}), ("unequips", {"Hook"}), ("life steal & stars>=4", {"Blade"}),
+            ("!life steal", {"Leech", "Snas", "Shell", "Sword", "Hook"}), ('"life steal"', set()), ("gone", set())]
+    repo = _repo(cards)
+    assert repo.ability_search_engine("life steal", near=False).empty        # no `terms`
+    repo.terms = qc.term_words(terms)
+    assert [set(repo.ability_search_engine(q.lower(), near=False).index) for q, _ in rows] == [c for _, c in rows]
+    assert _website(tmp_path, [q for q, _ in rows], cards, terms=terms) == [c for _, c in rows]
+    assert _website(tmp_path, ["life steal"], cards) == [set()]
+    notes = []
+    repo.ability_search_engine("life steal | unequips", notes=notes)
+    assert [qc.series_note(n) for n in notes] == _website(tmp_path, ["life steal | unequips"], cards, notes=True, terms=terms)[0] == [
+        "No card's text has \u201clife steal\u201d: the cards printing the term Life steal",
+        "No card's text has \u201cunequips\u201d: the cards printing \u201cunequip\u201d"]
+    assert repo.respelled("lifesteals damage") == ("lifesteal damage", 1)
+    assert _website(tmp_path, ["lifesteals damage"], cards, spell=True, terms=terms) == [["lifesteal damage", 1]]
+    monkeypatch.setattr(qc, "card_repo", repo)
+    assert [qc._ability_note(q)[0] for q in ("life steal", "true negated", "unequips", "lifesteal", "gone")] == [
+        " \u00b7 2 cards print the term Life steal: /query_ability life steal",
+        " \u00b7 1 card prints the term True negation: /query_ability true negated",
+        " \u00b7 1 card prints \u201cunequip\u201d: /query_ability unequips",
+        " \u00b7 3 cards have \"lifesteal\" in their ability: /query_ability lifesteal", ""]
+
+
+def test_sf_is_the_secondary_field(tmp_path):
+    """SF typed alone finds the secondary field and SF as a word, never letters inside another (transform); the bot and
+    the website alike."""
+    cards = [dict(name="Mettaton", type="creature", ability="Transform into Mettaton EX."),
+             dict(name="Blooper", type="creature", ability="Push it to the secondary field."),
+             dict(name="Lazarus", type="creature", ability="Summon onto the SF.")]
+    for query in ("sf", "secondary field"):
+        assert set(_repo(cards).ability_search_engine(query).index) == _website(tmp_path, [query], cards)[0] == {"Blooper", "Lazarus"}
+
+
 def test_an_icons_name_reads_as_a_word(tmp_path):
     """A phrase typed with an icon's name as a word finds the card printing the icon ([fire:glow] fire, [darkmatter]
     both ways), brackets still too, never across the two readings; a bare type's name still finds its type's cards (not
@@ -303,9 +351,9 @@ def test_a_misspelled_word_suggests_the_printed_one(tmp_path):
     assert _website(tmp_path, [q for q, _ in rows], spell=True) == [list(want) if want else None for _, want in rows]
 
 
-def _website(tmp_path, queries, cards=CARDS, notes=False, spell=False) -> list:
+def _website(tmp_path, queries, cards=CARDS, notes=False, spell=False, terms=None) -> list:
     """search.js on cards as cards.json has them (app.js filterCards): each query's card names, or notes: its series
-    fallback notes, or spell: its respelled search and count (app.js respelled)."""
+    fallback notes, or spell: its respelled search and count (app.js respelled). terms: cards.json's."""
     stats = lambda x: dict(zip(("hp", "def", "atk", "spd"), x))
     keys = ("name", "aliases", "ability", "type", "subtype", "types", "series", "subseries", "hp", "atk", "spd", "stars")
     shaped = [{**{k: c.get(k) for k in keys}, "def": c.get("defense"),
@@ -313,12 +361,13 @@ def _website(tmp_path, queries, cards=CARDS, notes=False, spell=False) -> list:
     script = tmp_path / "search.mjs"
     out = "(p.notes || []).map(S.seriesNote)" if notes else "cards.filter(p).map(c => c.name)"
     if spell:
-        out = """(() => { const q = S.respell(S.straight(q0), counts, w => { const f = S.compile(w, cards); return !!f && cards.some(f); });
+        out = """(() => { const q = S.respell(S.straight(q0), counts, S.holding(cards));
     const n = q ? cards.filter(S.compile(q, cards)).length : 0; return n ? [q, n] : null; })()"""
     script.write_text(f"""const S = await import({json.dumps((SITE_SRC / "site" / "assets" / "search.js").as_uri())});
 const {{ setImmunities }} = await import({json.dumps((SITE_SRC / "site" / "assets" / "immune.js").as_uri())});
 const cards = {json.dumps(shaped)}, counts = S.spellCounts(cards.filter(c => !c.dup).map(S.haystack));
 setImmunities(cards);
+S.setTerms({json.dumps(terms)});
 process.stdout.write(JSON.stringify({json.dumps(queries)}.map(q0 => {{ const q = q0, p = S.compile(q, cards);
   return {out}; }})));""", encoding="utf-8")
     done = run_process(["node", str(script)], capture_output=True, text=True, timeout=60)

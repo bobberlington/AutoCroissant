@@ -136,6 +136,11 @@ in an OR or NOT each term falls back on its own (`!spongebob` drops that series'
 Else, a term that is a type's name as letters and digits only (`squash`; the stoogedings aliases squash the same) lists
 that type's cards (`_by_type`, search.js `byType`, 2026-11-22): `defensive minion`, `N.M.E.`, `debuff stack` -> "No
 card's text has “n.m.e.”: the type nme (types==nme)". A term some card's text has stays text (`offensive minion`: 2).
+Else, a term of the terms index or a spelling (`_by_term`, search.js `byTerm`, 2026-12-28): the cards whose ability prints
+that term, whole words, the longest term first: `life steal` -> "No card's text has “life steal”: the cards printing the
+term Life steal" (the 9 that print lifesteal); /query's pointer says "9 cards print the term Life steal" (`term_hits`).
+One a card has without its s finds only those: `unequips` the 12 printing unequip, not Equip's 78. `respell` reads such a
+word as not held (`_holding`, search.js `holding`), so `shockwaves damage` still asks "Did you mean 'shockwave damage'".
 Since 2026-11-22 a text term also finds an ability's icons as their words ([machine] machine, [offensive_minion]
 offensive minion, [fire:no] fire; a joined type name both ways: [darkmatter] darkmatter and dark matter), on a line of
 their own so no phrase spans printed text and icon words (`icon_words`, search.js `iconWords`); a term that is a type's
@@ -155,11 +160,12 @@ starts with (`froz`), or `any`: creatures, minions and auxiliary creatures by ty
 card by "immune to ..." up to the sentence's end (a named debuff, "3 star and below debuffs"), for itself or what it equips. A name no debuff
 has finds nothing. `immune` without the colon stays text; `flag:` is the website's only. Any other cards_dff column still works (`display_name~clot`, `timestamp>5`).
 Synonyms (`SYNONYMS`, the rulebook's Abbreviations; search.js has the same table): damage/DMG, defense/DEF, speed/SPD,
-health/HP, star points/SP, primary field/PF, counter damage/CDMG find each other in text terms (longest key first, so
-`counter damage` is not read as `counter` + `damage`; quoted terms stay literal); attack/ATK too, only right after a
-digit or % and a space (`AFTER_NUMBER`, 2026-11-22: `+1 attack` finds `+1 ATK`; `attack` or `atk` alone stays the
-word). Since 2026-12-25 a timing's words find its tag too (`TIMINGS`: `on death` (OD), `end of turn` (ENDT)); a timing
-tag or SP typed alone (`SHORT`) is a whole word in an ability (`os`: never most, cost) but any part of a name (`sp`:
+health/HP, star points/SP, primary field/PF, secondary field/SF, counter damage/CDMG find each other in text terms
+(longest key first, so `counter damage` is not read as `counter` + `damage`; quoted terms stay literal); attack/ATK
+too, only right after a digit or % and a space (`AFTER_NUMBER`, 2026-11-22: `+1 attack` finds `+1 ATK`; `attack` or
+`atk` alone stays the word).
+Since 2026-12-25 a timing's words find its tag too (`TIMINGS`: `on death` (OD), `end of turn` (ENDT)); a timing
+tag, SP or SF typed alone (`SHORT`) is a whole word in an ability (`os`: never most, cost) but any part of a name (`sp`:
 Battle Spear). Since 2026-11-14 a plain text term
 also finds (as search.js): a card whose name, title or Card Edits names, as letters and digits only (`squash`: NFD,
 accents and punctuation dropped), hold the term squashed (4+ letters anywhere, 3 or fewer only a whole name:
