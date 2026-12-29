@@ -149,6 +149,25 @@ process.stdout.write(JSON.stringify(out));
     assert out == [[0, True], [1, False], [1, True]]
 
 
+
+def test_a_publish_closes_only_its_own_ban_list(tmp_path):
+    """Closed during its publish and opened again: the publish that lands leaves the new editor and what is typed in it."""
+    out = node(tmp_path, RULEBOOK + r"""
+globalThis.document = { body: { style: {} } };
+let on = {}, land; globalThis.confirm = () => true;
+const box = { dataset: {}, addEventListener: (t, f) => { on[t] = f; } }, modal = { querySelector: s => (s === ".bans" ? box : null) }, said = [];
+const press = bans => { const b = { dataset: { bans }, closest: () => b }; on.click({ target: b }); };
+const api = { banlist: { notes: [], groups: [] }, path: "x", cards: () => [], modal, find: () => null, toast: t => said.push(t), published: () => said.push("published"),
+  closeModal: () => { modal.hidden = true; }, editor: { commit: () => new Promise(r => { land = r; }) } };
+const open = () => { modal.hidden = false; RE.openBans(api); on.input({ currentTarget: box, target: { value: "x", dataset: { f: "notes" } } }); };
+const settle = () => new Promise(r => setTimeout(r, 5)), out = [];
+open(); press("publish"); await settle(); press("close"); open(); land("sha"); await settle(); out.push(modal.hidden, said.includes("published"));
+press("publish"); await settle(); land("sha"); await settle(); out.push(modal.hidden);
+process.stdout.write(JSON.stringify(out));
+""")
+    assert out == [False, True, True]
+
+
 # ---- edit.js, drafts.js: the batch changed elsewhere
 def test_what_is_staged_while_a_publish_runs_stays(tmp_path):
     """leftOver: an entry added or changed since the copy that was sent stays, a changed card with only its new fields;
