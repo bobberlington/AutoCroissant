@@ -109,13 +109,16 @@ before (BOGT), a replaced one to its owner's hand. 19 cleanse = all stacks, new 
 defeated. 21 true damage beats immunity, lifesteal without overkill. 22 negated items go back where they were before being played (a fragile equip in effect stays on the creature without its effects); "cannot be negated" still falls to
 true negation; only the damage negated = the rest happens.
 
+The same evening, on gaps: to win, the creatures in the hand must be defeated too, and both last creatures at once is a draw (01); 0 BRICKS at the start, no hand
+limit (03); a speed tie looks at the slot's fastest creature: its health lost, its stars (08); combo damage is for all attack actions, sneak attacks too, not for
+ability or item damage (10); a fragile equip negated while equipped stays on without its effects (22).
+
 Tensions left in the text:
 - Prime creature (16) and base stats (07) are our wording from Discord discussion, no official text.
 - Ch 12's pictures show old card text (§3).
 
 Undefined: "proc", "instance", "reactively", "innate type"; "N.M.E."; the "Don't be stupid" rule.
 
-Silent: how a hand is built from the full or developer/baseline decks (new players draw from the simple-version decks, 04); hand limits; summoning from hand
-except to fill an empty slot; whether creatures in hand must be defeated to win; starting BRICKS; how health lost and star level count for a slot with several
-creatures on the primary field (08); whether combo damage applies to sneak attacks or ability DMG; unspent star points (implied lost); "5+ star creatures" vs decks topping out at 5★; COUNTER as item type (14) vs damage type (21); the
+Silent: how a hand is built from the full or developer/baseline decks (new players draw from the simple-version decks, 04); summoning from hand
+except to fill an empty slot; unspent star points (implied lost); "5+ star creatures" vs decks topping out at 5★; COUNTER as item type (14) vs damage type (21); the
 `Auxiliary/Creatures/` cards; status effects are defined only on cards (the book names ~22 of 64).
