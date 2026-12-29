@@ -271,14 +271,16 @@ def tint_looks(psd: PSDImage, raw: bytes, layer, field: str, card: str, fonts_di
 def _without(psd: PSDImage, groups: list, png: np.ndarray, icc: bool, step: int, tight: int = 0) -> Optional[tuple]:
     """
     (box, [image], seam px, [ink mask]) of the card drawn without each group of layers in turn, over their padded boxes
-    (canvas px), or None: none draws there, or a drawing's backdrop (off every group's ink) is not the PNG's. tight: the
-    box cut to their ink and this many px past it.
+    (canvas px), or None: none draws there, or a drawing's backdrop (off every group's ink) is not the PNG's. A PNG some
+    levels off the fork round them (psd_edit.reveal_offset): the drawing is the bake's merge, its changed pixels with that
+    offset and the PNG's own elsewhere. tight: the box cut to their ink and this many px past it.
     """
     boxes = [b for hide in groups for b in map(_padded, hide) if b]
     if not boxes:
         return None
     box = _snap((min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)), step, psd.size)
-    full = _rgb(psd_edit.render_region(psd, box, icc))
+    whole = psd_edit.render_region(psd, box, icc)
+    full, base = _rgb(whole), np.asarray(whole.convert("RGBA"))
     images, arrays, inks = [], [], []
     for hide in groups:
         eyes = [(x, x.visible) for x in hide]
@@ -302,13 +304,22 @@ def _without(psd: PSDImage, groups: list, png: np.ndarray, icc: bool, step: int,
         cut = (max(cut[0], box[0]), max(cut[1], box[1]), min(cut[2], box[2]), min(cut[3], box[3]))
         x0, y0, x1, y1 = (cut[0] - box[0], cut[1] - box[1], cut[2] - box[0], cut[3] - box[1])
         box, images = cut, [image.crop((x0, y0, x1, y1)) for image in images]
+        full, base = full[y0:y1, x0:x1], base[y0:y1, x0:x1]
         arrays, inks = [a[y0:y1, x0:x1] for a in arrays], [ink[y0:y1, x0:x1] for ink in inks]
     seam, off = 0, ~np.logical_or.reduce(inks)  # off every group's ink: the backdrop
+    shown = png[box[1]:box[3], box[0]:box[2]]
     for b in arrays:
-        n = int(((np.abs(b - png[box[1]:box[3], box[0]:box[2]]).max(-1) > SEAM) & off).sum())
+        n = int(((np.abs(b - shown).max(-1) > SEAM) & off).sum())
         if n > SEAM_SHARE * off.sum():
             return None
         seam += n
+    opaque = np.dstack([shown, np.full(shown.shape[:2], 255)]).astype(np.uint8)
+    for n, b in enumerate(arrays):              # past the seam check: another picture's PNG stays refused
+        changed = (b != full).any(-1)           # not the ink: a letter's px at the backdrop's level would stay
+        offset = psd_edit.reveal_offset(opaque, base, changed)
+        if offset is not None:
+            merged = np.where(changed[..., None], np.clip(np.rint(b + offset), 0, 255), shown)
+            images[n] = Image.fromarray(merged.astype(np.uint8))
     return box, images, seam, inks
 
 

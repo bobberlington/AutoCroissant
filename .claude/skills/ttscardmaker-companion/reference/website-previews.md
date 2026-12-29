@@ -28,6 +28,8 @@ hold a write token while it parses the PSD and the edit (only the publish job wr
 preview (manifest, PSD, PNG; + the chart for an ability, + new Types/ icons), against GITHUB_TOKEN's 1,000 an hour for the
 repo, shared with card-sync (and card-edits until 2026-10-24). Size: about 60 KB a preview.
 
+The mock-up's plates (`card_plates._without`) take the bake's `reveal_offset` too, so a title or type icon taken off leaves no box (12-29: P.A.N.D.A. Mk F, Pandora, The Beholster).
+
 ### 2.8 Token picker and variant pictures (owner request 2026-10-23 ~18:00; branch `work/token-picker`, both repos, not merged)
 
 Owner: "typing a type in stoogedings (which starts with a [ symbol) will auto suggest types with the visual next to the

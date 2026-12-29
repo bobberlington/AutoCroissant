@@ -124,6 +124,28 @@ def test_the_card_under_its_type_icons(clone, parser):
         assert mask[b - y0:d - y0, a - x0:c - x0].mean() > 0.5
 
 
+def test_a_plate_takes_the_pngs_offset(clone):
+    """A PNG 12 levels lighter than the fork's render (as Beholster's gradient): the title's plate is the PNG off its
+    letters and the backdrop 12 lighter under them; a PNG as the fork draws it: the backdrop as drawn."""
+    psd = PSDImage.open(clone / BOLTS)
+    name = next(x for x in psd.descendants() if x.kind == "type" and x.name.strip() == "Name")
+    whole = (0, 0, *psd.size)
+    full = cp._rgb(psd_edit.render_region(psd, whole))
+    name.visible = False
+    bare = cp._rgb(psd_edit.render_region(psd, whole))
+    name.visible = True
+    for lift in (0, 12):
+        png = np.clip(full + lift, 0, 255)
+        (x0, y0, x1, y1), plate, _, _ = cp.crop(psd, name, png, True, cp._step(psd))
+        shown, drawn, plate = png[y0:y1, x0:x1], bare[y0:y1, x0:x1], cp._rgb(plate)
+        if not lift:
+            assert np.array_equal(plate, drawn)
+            continue
+        under = (full[y0:y1, x0:x1] != drawn).any(-1)
+        assert under.sum() > 1000 and np.array_equal(plate[~under], shown[~under])
+        assert np.abs(plate - np.clip(drawn + lift, 0, 255))[under].max() <= 2
+
+
 def test_an_icons_drawing_keeps_the_layout(clone, monkeypatch):
     """The layout gate leaves icon glyphs' ink boxes out (card_standards._ink_off): Masked Dedede's two icons drawn
     otherwise (here: not at all) keep its Ability's layout, though counting them is past LAYOUT_OFF."""
