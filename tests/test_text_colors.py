@@ -181,7 +181,7 @@ def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monk
     """Words typed after a line's "+4 DEF" take the line's own colour whichever run the space is in (in the plain one,
     Stalwart Shell's "and +1 ATK" printed in the blue); inside the coloured words theirs; in a line with no colour of its
     own, the space plain, the word's, a space with a run of its own the body's (Shield of the Guilty), after a badge too
-    (Rasta Beast); letters typed onto a word its colour. The mock-up as the bake, from the runs the card data has (a blank
+    (Rasta Beast); letters typed onto a word its colour, up to a blank. The mock-up as the bake, from the runs the card data has (a blank
     run joins the one before), the main ink left to the card's fill."""
     white, blue, red, grey, body = "#ffffff", "#2443ff", "#ff0000", "#868686", "#f59000"
     plain = [("each time ", white), ("+4 DEF", blue), (" until after 3 slots", white)]
@@ -196,7 +196,8 @@ def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monk
              ([("each time ", white), ("+4 DEF ", blue), ("until after 3 slots", white)], "DEF", "s", [blue]),
              ([("(BOGT) ", grey), ("+4 DEF", blue), (" until ", grey), ("(ENDGT)", grey), (".", grey),
                ("\n", body), ("it takes more damage from every attack", body)],
-              "(ENDGT)", " and SPD", [body] * 2)]
+              "(ENDGT)", " and SPD", [body] * 2),
+             ([("each time ", white), ("+4", blue), (" until after 3 slots", white)], "+4", "% of the", [blue, white, white])]
     rgb = lambda c: tuple(int(c[k:k + 2], 16) / 255 for k in (1, 3, 5))
     jobs, bake = [], []
     for pieces, after, words, _ in cases:

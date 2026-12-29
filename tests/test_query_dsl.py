@@ -871,12 +871,12 @@ def test_website_rulebook_words_apart_as_the_bot(tmp_path):
                        "sections": [c.get("sections") for c in book]}, index=[c["file"] for c in book])
     typed = ["cooldown negated", "mine minion", "speed tie", "defense mode intercept", "replace creature", "revive points",
              "summon creature", "field slots", "2 defense", "copy ability", "0 speed", "how to win", "6 items", "2 minions", "10 health",
-             "cooldown - negated", "sp cost", "hp minion", "pf damage", "bot item", "p minion"]
+             "cooldown - negated", "sp cost", "hp minion", "pf damage", "bot item", "p minion", "2 3"]
     bot = [sorted((name, n) for name, _, n in qc.rulebook_words_apart(pages, q)[1]) for q in typed]
     assert all(bot[:9]) and not any(bot[10:16])         # a list's own number: no word of its line
-    assert all(bot[16:19]) and not any(bot[19:])        # SP as a word, never spent, both or play
+    assert all(bot[16:19]) and not any(bot[19:21])      # SP as a word, never spent, both or play
     site = _app_book(tmp_path, f"""const dir = {json.dumps(str(SITE_SRC / "site" / "rulebook"))}, files = {json.dumps(sorted(pages.index))};
-const chapters = files.map(file => ({{ file, ast: RB.parse(fs.readFileSync(`${{dir}}/${{file}}`, "utf8")) }}));
+const chapters = files.map(file => {{ const ast = RB.parse(fs.readFileSync(`${{dir}}/${{file}}`, "utf8")); return {{ file, ast, title: ast.title }}; }});
 process.stdout.write(JSON.stringify({json.dumps(typed)}.map(q => {{ const found = bookApart(bookFold(q), chapters);
   return (found?.chapters || []).map(c => [c.file, RB.plainText(c.ast, false).split("\\n").filter(l => found.holds(bookFold(l))).length]); }})));""")
     assert [[tuple(page) for page in pages] for pages in site] == bot

@@ -2134,7 +2134,7 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = (), ne
     line's end in a line of several colours, counted by 8-bit colour as the mock-up's (Binge Eater's ", 1T" after "SPD"
     took the olive; on Toriel's purple last line it took the pink first line's); beside a coloured word but inside the
     plain run (its space: Stalwart Shell's "+4 DEF| until") the line's own too, where it has one. Letters typed onto a
-    word (TYPED_ON: "cabbage" made "cabbages") take that word's look. A kept status word's characters take the
+    word (TYPED_ON: "cabbage" made "cabbages"), up to a blank, take that word's look. A kept status word's characters take the
     neighbour's too: the edit resets status words, set_text_layer giving the new text's their swatch after. A paragraph
     the edit moved (moves: text_align.moves) takes its own old colours, letter for letter where it kept them, else its
     commonest (a line moved up no longer takes the colour of the line it lands under). Before set_text.
@@ -2206,8 +2206,10 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = (), ne
                       for found in [[i for i in range(a0, a1) if source(i, icon)]] if found), None)
             if i is None and a0 and b0 and old[a0 - 1] == new[b0 - 1] and old[a0 - 1].isalnum() and source(a0 - 1) \
                     and TYPED_ON.match(new, b0, b1):    # not a line typed under it
-                i = a0 - 1
-            spans = [(b0, b1, i, None) if i is not None else (b0, b1, near(a0, a1), typed(a0, a1))]
+                cut = next((k for k in range(b0, b1) if new[k].isspace()), b1)     # "+4" made "+4% of it": the "%"
+                spans = [(b0, cut, a0 - 1, None), *([(cut, b1, near(a0, a1), typed(a0, a1))] if cut < b1 else [])]
+            else:
+                spans = [(b0, b1, i, None) if i is not None else (b0, b1, near(a0, a1), typed(a0, a1))]
         else:
             spans = []
         for start, end, i, fill in spans:

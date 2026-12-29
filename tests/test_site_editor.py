@@ -106,7 +106,8 @@ RULEBOOK = f"const RE = await import({json.dumps((ASSETS / 'rulebook-edit.js').a
 
 def test_a_rulebook_draft_knows_the_text_it_was_started_from(tmp_path):
     """A draft older than the published chapter: said on reopening, asked before Publish undoes the change; one from
-    before drafts held their base too, unless it is the chapter's text. One on today's text: neither."""
+    before drafts held their base too, unless it is the chapter's text. One on today's text: neither. Published, it is
+    gone, but not one typed on or renumbered while the publish ran (the chapter closed and opened again)."""
     out = node(tmp_path, RULEBOOK + r"""
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 const old = "# Stats\n- HP\n", now = "# Stats\n- HP\n- Sacrificed HP is not damage.\n- Four numbers are bars.\n", mine = "# Stats\n- HP\n- Mine.";
@@ -116,6 +117,8 @@ out.dropped = RE.keepDraft({ ...m, source: old }); out.kept = RE.keepDraft(m);
 out.today = at(old); out.moved = at(now); out.sent = at(mine + "\n");
 RE.keepDraft({ ...m, base: now, from: RE.draftOf("stats", now).from }); out.typedOn = at(now);
 RE.writeDraft("stats", { source: mine, num: "07" }); out.before = at(now); out.beforeSame = at(mine + "\n");
+const done = (source, num) => { RE.writeDraft("stats", { source, num, base: old }); RE.draftDone("stats", mine + "\n", "07"); return at(mine + "\n"); };
+out.done = [done(mine, "7"), done(mine + " More.", "7"), done(mine, "8")];
 process.stdout.write(JSON.stringify(out));
 """)
     mine = "# Stats\n- HP\n- Mine."
@@ -125,6 +128,7 @@ process.stdout.write(JSON.stringify(out));
     assert out["today"] == out["sent"] == out["beforeSame"] == [mine, "", ""]
     assert out["moved"] == out["typedOn"] == moved                   # typing on doesn't make it today's
     assert out["before"] == [mine, " The chapter may have changed since you started it: History shows how.", f"This chapter may have changed {asks}"]
+    assert out["done"] == [[None, "", ""], [mine + " More.", "", ""], [mine, "", ""]]
 
 
 def test_closing_the_ban_list_asks_once_typed_in(tmp_path):

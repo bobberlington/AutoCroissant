@@ -442,7 +442,8 @@ def test_a_layers_own_colours_whatever_the_cards_text(tmp_path):
     white)."""
     out = node(tmp_path, """
 const ink = (field, t, now) => { const old = t.text.trim(), l = m.baseInk({ [field]: old.replace("\\n", " ") }, field, now, old, null, null, m.layerInk({ text: [t] }, t, old));
-  return [...now].map((_, k) => t.colors.indexOf(l?.find(r => r.start <= k && k < r.end)?.color)).join(""); };
+  const main = "#" + m.mainInk({ text: [t] }, t).map(v => v.toString(16).padStart(2, "0")).join("");   // no run: the card's own
+  return [...now].map((_, k) => t.colors.indexOf(l?.find(r => r.start <= k && k < r.end)?.color ?? main)).join(""); };
 const a = { layer: "Text/Ability", text: "\\ngain +2 ATK\\nand all", colors: ["#6096c5", "#ff0000"], runs: [[0, 6, 0], [6, 12, 1], [12, 20, 0]] };
 const n = { layer: "Text/Name", text: "you Sputnik!", colors: ["#ffffff", "#3874dc"], runs: [[0, 4, 0], [4, 11, 1], [11, 12, 0]] };
 const over = m.layerInk({ text: [n], effects: { "Text/Name": ["ColorOverlay"] } }, n, n.text);
