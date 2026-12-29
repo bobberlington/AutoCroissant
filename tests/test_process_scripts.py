@@ -4,6 +4,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -153,6 +154,15 @@ def test_ship_with_an_argument_only_prints_its_help(tmp_path):
     ("-m pytest tests --deselect tests/test_x.py::test_a", False)])
 def test_the_gate_waits_for_whole_suites_only(command, named):
     assert bool(gate.NAMED_TESTS.search(command)) is named
+
+
+def test_a_run_whose_folder_is_gone_is_no_suite(monkeypatch, tmp_path):
+    """Another project's pytest had deleted its temp dir: the gate died before its first test (2026-12-29)."""
+    said = {"ps": "71 70 python3.14 python -m pytest -q tests", "lsof": f"p71\nfcwd\nn{tmp_path / 'gone'}"}
+    real = subprocess.run
+    monkeypatch.setattr(gate.subprocess, "run", lambda cmd, *a, **k: SimpleNamespace(stdout=said[cmd[0]], returncode=0)
+                        if cmd[0] in said else real(cmd, *a, **k))
+    assert gate.other_suites("/nowhere/.git") == set()
 
 
 def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):

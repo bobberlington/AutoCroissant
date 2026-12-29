@@ -223,9 +223,12 @@ def other_suites(common: str) -> set:
     def ours(pid):
         out = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
         cwd = next((x[1:] for x in out.splitlines() if x[0] == "n"), "")
-        if cwd and (git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd, check=False) == common
-                    or all(Path(cwd, f).is_file() for f in COPY)):
-            return cwd
+        try:
+            if cwd and (git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd, check=False) == common
+                        or all(Path(cwd, f).is_file() for f in COPY)):
+                return cwd
+        except OSError:                                       # its folder is gone: another project's temp dir (2026-12-29)
+            pass
 
     found = set()
     for line in subprocess.run(["ps", "-Ao", "pid=,ppid=,ucomm=,args="], capture_output=True, text=True).stdout.splitlines():
