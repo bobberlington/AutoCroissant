@@ -104,6 +104,18 @@ return { errors: [E("", { text: "x" }), E("Poison", { text: "x" }), E("Primary-F
     assert node(tmp_path, f"return termspage.termsFile({json.dumps(kept)}, {{}});", "termspage") == kept
 
 
+def test_a_reader_gets_the_pages_styles(bs, tmp_path):
+    """Not signed in, the Terms index has its styles: a class it draws has its rules in the page's part or the rulebook's sheet
+    (loadTerms loads the book), never in the editor's alone."""
+    html = node(tmp_path, """return termspage.pageHtml({ q: "", kind: "", readOnly: true, render: x => x, staged: new Set(), counts: new Map(), chapters: [],
+  cards: [{ id: "a", name: "Frozen", type: "debuff" }], tags: { "2CD": "Cooldown" }, terms: { PF: { x: "Primary field." } } });""", "termspage")
+    page, sheets = bs.split_css((SITE / "assets" / "style.css").read_text(encoding="utf-8"))
+    drawn = {c for names in re.findall(r'class="([^"]+)"', html) for c in names.split()}
+    styled = lambda css: drawn & set(re.findall(r"\.([a-z][\w-]*)", re.sub(r"/\*.*?\*/", "", css, flags=re.S)))
+    assert styled(sheets["rulebook"]) >= {"terms", "terms-head", "term-list", "term-row", "term-notes"}
+    assert styled(sheets["editing"]) <= styled(page + sheets["rulebook"])
+
+
 def test_immune_by_type_by_ability_and_given(tmp_path):
     """Immune to: a creature's types by the debuff cards' own words, a named debuff, a star level (and below, or that one alone);
     not damage, some sources only, or an item's types."""
