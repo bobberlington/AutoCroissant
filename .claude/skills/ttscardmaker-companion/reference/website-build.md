@@ -92,7 +92,10 @@ them). Until 2026-10-25 the build unpickled AutoCroissant's pickles through an a
   started a Card sync, its Follow-up build waits for a `Card data` commit on a main holding the landing (since
   2026-11-18 till 90 s after it saw the guards' check job past Landed, 6 minutes at most: a big landing takes ~1 s per
   10 MB), then builds and deploys again (versions 3 and 4); the follow-up's data job dispatches no build of its own
-  while 10 s or more of that window is left (card-sync.yml's Site build reads Landed's time).
+  while 10 s or more of that window is left (card-sync.yml's Site build reads Landed's time). Since 2026-12-28 a push
+  that changed `Card Edits.json`, with no guards' fixes, gets the same second build for its own bake: "Card sync: N cards
+  baked" is the landing and Bake and save past `Commit main` the Landed; it ends at once with no bake, or when a newer
+  site run waits (that one shows the bake).
 - **Checkout:** `actions/checkout@v7`, depth 1 + `filter: blob:none` (a run without `after`, a dispatch or the
   schedule: main's head when the job starts, not its dispatch's commit, since 2026-11-18), a non-cone sparse checkout
   of `/site/` (which holds the four hand-kept website files since 2026-10-20), the font manifest and

@@ -43,7 +43,7 @@ word: the owner's working rules, one bullet a subject. Read the bullet for what 
   5700e58e. Targeted files unless a full run is needed; at most a few new tests per change. TTS: a Lua change with
   `~/.venvs/tts-checks/bin/python TTS/checks/lua_mock.py "TTS/Impossibility Simulator.json" TTS/Global.lua`; the
   whole suite `TTS_HISTORY=~/Documents/Tools/wt/scratch/tts/history.git ~/.venvs/tts-checks/bin/python
-  TTS/checks/run_all.py` (13 checks).
+  TTS/checks/run_all.py` (14 checks).
 - **Research**: a new idea must be something a person would notice: a wrong card, picture, preview or bot answer
   fixed (name them), a real failure fixed (name the runs), or at least 5 s or 10% off a wait (owner 11-16). Measure
   first. Finders return an empty list when nothing clears the bar (never a NO BUILD / NO CHANGE record; filter them in
