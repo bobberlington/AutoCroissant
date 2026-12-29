@@ -1040,13 +1040,16 @@ def test_cards_pushed_again_keep_their_lines_without_a_whole_context(tmp_path, m
     assert cg._still_open(moved, Tip(), source) == {f"X/{n}.psd": {"hidden": "hidden"} for n in "AB"}
 
 
+@pytest.mark.parametrize("new", [True, False])
 @pytest.mark.parametrize("png_pushed", [False, True])
-def test_r1_is_untold_once_its_tags_fix_lands(tmp_path, monkeypatch, png_pushed):
-    """Owner 2026-11-03, the guards set plain timing tags as badges: R1 is not told when the fixed PSD lands; when the
-    author pushed the PNG since, the redraw's PNG is dropped, the PSD lands as its plain and R1 stays told."""
+def test_r1_is_untold_once_its_tags_fix_lands(tmp_path, monkeypatch, png_pushed, new):
+    """Owner 2026-11-03, the guards set plain timing tags as badges: R1 is not told when the fixed PSD lands, in the
+    commit comment either; when the author pushed the PNG since, the redraw's PNG is dropped, the PSD lands as its plain
+    and R1 stays told (one the old PSD had too, in the comment alone)."""
     r1 = "timing tag (Action) not set in the stoogedings badge font"
     out = tmp_path / "plan"
-    snack = _entry("Snack", told=[r1])
+    line = r1 + " (new)" * new
+    snack = _entry("Snack", told=[r1] * new, issues=[{"code": "R1", "text": r1, "line": line, "told": True, "waived": ""}])
     _write(out, snack, "X/Snack.png", "png", b"png", "re-exported for timing tags set as badges")
     _write(out, snack, "X/Snack.psd", "psd", b"psd", "timing tags set as badges (Ability)")
     _write(out, snack, "X/Snack.psd.plain", "psd", b"plain", "")
@@ -1056,7 +1059,10 @@ def test_r1_is_untold_once_its_tags_fix_lands(tmp_path, monkeypatch, png_pushed)
     plan = _full_plan(tmp_path, [snack])
     FakeHub({"X/Snack.psd": ("100644", "s1"), "X/Snack.png": ("100644", "author's" if png_pushed else "p1")}).install(monkeypatch)
     report = cg.land(plan)
-    assert report["sha"] and report["told"] == {"X/Snack.psd": [r1] if png_pushed else []}
+    assert report["sha"] and report["told"] == {"X/Snack.psd": [r1] if png_pushed and new else []}
+    data = json.loads(Path(plan).read_text())
+    assert f"- Issues: {line}" in cg.markdown(data, [], [], [])
+    assert (f"- Issues: {line}" in cg.landed_markdown(data, report)) == png_pushed
 
 
 def test_land_never_raises_and_still_settles_the_post(tmp_path, monkeypatch):

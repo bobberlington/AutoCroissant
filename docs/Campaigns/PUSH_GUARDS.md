@@ -423,7 +423,7 @@ PNGs that authors pushed was rejected: it would add a second blob for every push
 | Rule | Standard (ledger) | Class | Scope | At 6e50c3ee | After waivers |
 |---|---|---|---|---|---|
 | R1 | timing tags in every ability layer the parser reads (`card_standards.ability_layers`: the visible Ability layers in every picture, until 2026-11-12 else the visible pieces laying a hidden one out again, Empress Bulblax's "text 4"; since 2026-10-26) and in a visible layer named Ability give or take outer spaces are set in stoogedings, so they draw as badges (L1, companion §1.2); any letter case | report (a pixel change; the fork draws badges in one colour until colour glyphs) | cards | 129 cards / 226 tags: 85 creatures, 16 items, 9 field, 8 minions, 5 N.M.E., 4 aux, 1 aux creature, 1 status. Top tags (Action) 35, (1GCD) 33, (1CD) 26, (ENDGT) 18 | 129 (B2's backlog, including the cards held until the fork draws colour glyphs) |
-| R2 | no inline icon image layers: `Types/` icons below the midline become `[token]` runs (L1; the parser's own rule, stat-bar layers skipped) | report | cards | 16 cards (7 status, 6 field, Tainted_Lazarus, Zess_T_Deluxe, Electric_Dart) and 6 rule pages | 15 (Tainted_Lazarus waived: its header icon) |
+| R2 | no inline icon image layers: `Types/` icons below the midline become `[token]` runs (L1; the parser's own rule: stat-bar layers skipped, and since 2026-12-28 an icon more than `ICON_SPAN_PAD` off every visible Ability layer is art, as Dead Tainted Lazarus's upside-down Light) | report | cards | 16 cards (7 status, 6 field, Tainted_Lazarus, Zess_T_Deluxe, Electric_Dart) and 6 rule pages | 15 (Tainted_Lazarus's header icon is art; waived by name until 2026-12-28) |
 | R3 | at most one visible text layer named `Ability`, in any group (`card_standards.rule_ability`; what `psd_edit.ability_layer` bakes), and none hidden with words the parser reads nowhere: several visible are told, and none visible only when a hidden one holds words ("the Ability layer is hidden (the bot reads no ability)"); a hidden empty one (Abyss_Watcher, Warrior_Dee: no ability), one laid out again in visible pieces (`PSDParser._relaid`: Bulborb Larva, Butterfly, Empress Bulblax, Apex_Predator; gone 2026-11-12, their pieces named Ability since 11-09) or none at all (the ability named otherwise; the parser's NO ABILITY LAYER goes out through card-check) is the developer's | report | 651 cards | 6: hidden Shadow_Duelist; several Lit_Bob-omb, Tainted_Lazarus, Miracle_Matter, Twin_Emperors, Warcraftian_Druid; the same at a7d1fe56 | 0: Shadow_Duelist is waived (in the parser's `ABILITY_EXCLUSIONS` since 2026-01-18: "prints no ability"); the 5 several-Ability cards are waived (Q2) |
 | R4 | the title is not lost in a hidden or rasterized `Name` layer (`card_standards.title_problem`: told only when the parser reads no title, `PSDParser.title_layers`, and a layer named Name is hidden or not a text layer; a title named otherwise is layout) | report | 651 cards, **new cards and regressions only** (owner: "Leave the 45 Name layers") | 5: hidden Sonic, Baba, Man_Serpent_Shield; rasterized Tyler (smart object), Pandanoko; the same at a7d1fe56 | 0 (every existing one is waived; a new PSD, or a push that hides or rasterizes its title's Name layer, is reported) |
 | R5 | status words styled by `Ability FX:` layers, not overlay text layers (L7; since 2026-11-12 every overlay word, the chart-less waiver gone) | report | cards | 23 cards / 29 layers | 15 cards / 18 layers (the 16 chart-less layers on 10 cards waived, decision 2026-10-21): Ancient_Fuelweaver, Skullord, Doctor_Zomboss, Oryx, Pontiff_Sulyvahn, Undyne, Infected_Crossroads, Pananda Peel, Dark_Ritual, Snow_Bunny, Flower_Of_Decay, Freeze_Spell, Crimson_Flag, Pandora's_Box, Standstill |
@@ -453,7 +453,7 @@ four PoD minions); `txt2_repair --check` over all 904 PSDs at `b2168617`: 0 stal
   - Q2: several-Ability and multi-creature cards (R3);
   - cards in the parser's `ABILITY_EXCLUSIONS` (R3: Shadow_Duelist prints no ability; unattended, 2026-10-23; gone
     2026-11-09 with the list: no live card has a hidden Ability layer left);
-  - Tainted_Lazarus's header icon;
+  - Tainted_Lazarus's header icon (gone 2026-12-28: R2 reads the parser's span);
   - the 16 chart-less overlays (gone 2026-11-12: none left; R5 tells every overlay word);
   - "leave the Name layers" (R4 existing).
 - **No font waiver:** BabaUI (R7) was waived until the owner added the font on 2026-10-23 (TTSCardMaker 92b5ae6b); R7
@@ -522,7 +522,7 @@ a failed edit still leaves it to Follow up and the mark. A failed comment call f
 `if` asks only for Check's success.)
 - `## Card guards`, then per card:
   - what changed inside its PSD (7.5), as "- Changed: ...", up to 600 characters;
-  - its issues;
+  - its issues (after `land`, less the ones the landed fix settled: R1's tags set as badges; `landed.json`'s `settled`);
   - the guard-1 outcome with D's size, the gates' numbers and the ICC mode;
   - the planned fixes.
 - Errors last.

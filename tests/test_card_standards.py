@@ -755,6 +755,21 @@ def test_guards_fixes_compose_with_the_ring_font(clone, tmp_path, ring_fonts):
 
 
 # ========================
+# R2: icon pictures in the ability
+# ========================
+def test_an_icon_picture_counts_only_in_the_ability():
+    """The parser's rule: an icon in the Ability's box, or in a card without one, is told; one 200 px under it is art
+    (Dead Tainted Lazarus's upside-down Light, told on 2026-11-23)."""
+    layer = lambda name, kind, top, bottom: SimpleNamespace(name=name, kind=kind, bbox=(29, top, 1100, bottom), parent=None,
+                                                            is_visible=lambda: True, has_pixels=lambda: True)
+    text = layer("Ability", "type", 1809, 1984)
+    told = lambda *layers: cs.rule_icons(SimpleNamespace(height=2400, descendants=lambda: layers), {"light"})
+    art, inline = layer("Light", "pixel", 2184, 2400), layer("Light", "pixel", 1900, 1940)
+    assert told(text, art) is None
+    assert told(text, art, inline).items == told(art).items == ("light",)
+
+
+# ========================
 # R15: text off the card
 # ========================
 LEAD_BLOON = "Auxiliary/Minions/PoD05Lead_Bloon.psd"   # its Ability's ink runs past the card's edge

@@ -69,8 +69,8 @@ from commands.card_edits import CardAuthors
 from commands.card_models import APOSTROPHE, straight
 from commands.font_check import _get, _value, is_card_psd, layer_fonts
 from commands.psd_edit import ICON_FONT, Refused, badge_spans
-from commands.psd_parser import (EFFECT_LAYER_TAG, ICON_FONT_PREFIX, TAG, CardValidator, PSDParser, base_name, hidden_tags,
-                                 layer_tag, picture_numbers, shown_in, variant_view, variants_of)
+from commands.psd_parser import (EFFECT_LAYER_TAG, ICON_FONT_PREFIX, TAG, BoundingBox, CardValidator, PSDParser, base_name,
+                                 hidden_tags, layer_tag, picture_numbers, shown_in, variant_view, variants_of)
 from commands.psd_regions import STATS as STAT_PATTERNS, _ancestors, clip, comp_value, fx_pad, overlay_words, union_box
 
 # ========================
@@ -85,7 +85,6 @@ LINE_IOU = 0.9                                  # R8 box text: a line rewraps un
                                                 # Single-line layout vs the stored; matches 0.94-1.0, a moved word 0.04-0.34)
 LINE_PAD = 2                                    # px around a line's box
 WAIVED = {                                      # the owner's class waivers (section 6.2): rule -> what and why
-    "R2": {"cards": {"tainted lazarus"}, "why": "its header icon (2026-10-22)"},
     "R3": {"cards": {"lit bob-omb", "tainted lazarus", "miracle matter", "twin emperors", "warcraftian druid", "pix",
                      "bulborb larva", "butterfly", "empress bulblax", "apex predator"},     # relaid in pieces (11-09)
            "why": "several-Ability and multi-creature cards stay deviations (question 2, 2026-10-21)"},
@@ -419,7 +418,8 @@ def rule_tags(psd: PSDImage) -> Optional[Issue]:
 
 
 def rule_icons(psd: PSDImage, types) -> Optional[Issue]:
-    """R2: no Types/ icon image layers below the midline (the parser's inline-icon rule; stat bars skipped)."""
+    """R2: no Types/ icon image layers in the ability: below the midline and in a visible Ability layer's span (the
+    parser's inline-icon rule, PSDParser._in_span: a second creature's header icon is art), stat bars skipped."""
     mid = int(psd.height * 0.5)
     found = []
     for layer in psd.descendants():
@@ -427,10 +427,12 @@ def rule_icons(psd: PSDImage, types) -> Optional[Issue]:
             continue
         if (layer.name.lower() in types and layer.is_visible() and layer.has_pixels()
                 and not PSDParser._is_stat_layer(None, layer) and layer.bbox[1] >= mid):
-            found.append(layer.name.strip().lower())
-    if not found:
+            found.append((layer.name.strip().lower(), BoundingBox.from_tuple(layer.bbox[:2])))
+    boxes = [BoundingBox(layer.bbox[0], layer.bbox[1], layer.bbox[3]) for layer in _visible_texts(psd)
+             if base_name(layer).strip().lower() == "ability"]
+    names = _unique(name for name, _ in PSDParser._in_span(found, boxes))
+    if not names:
         return None
-    names = _unique(found)
     return Issue("R2", f"icon image layer{'s' if len(names) > 1 else ''} in the ability ({_list(names)}): use "
                        f"{_list(['[' + n + ']' for n in names])} in the stoogedings font", names)
 

@@ -2338,7 +2338,8 @@ def markdown(data: dict, notes: list, skipped, errors: list, landed: Optional[di
             if write.get("kind") == "recompress":
                 out.append(f"- {basename(write['path'])} {write['line']}" if mode == "on" else
                            f"- {basename(write['path'])} would be {write['line']} with CARD_GUARDS=on")
-        told = [i["line"] for i in entry["issues"] if i["told"]]
+        settled = (landed or {}).get("settled", {}).get(entry["psd"], [])
+        told = [i["line"] for i in entry["issues"] if i["told"] and i["text"] not in settled]
         if told:
             out.append("- Issues: " + "; ".join(told))
         waived = [f"{i['code']} {i['line']}" for i in entry["issues"] if i["waived"]]
@@ -2806,9 +2807,9 @@ def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: f
         still: _still_open's
 
     Returns:
-        ({psd: [Discord lines]}, {psd: [comment notes]})
+        ({psd: [Discord lines]}, {psd: [comment notes]}, {psd: [issues the bot's own fix settled, told nowhere]})
     """
-    told, after = {}, {}
+    told, after, fixed = {}, {}, {}
     dropped = {path: why for _, why, path in landed.get("dropped", [])}
     here = Head(tip) if tip is not None else None
     for entry in data["cards"]:
@@ -2819,6 +2820,7 @@ def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: f
             settled = {line for write in entry.get("writes", []) for line in write.get("settles", ())}     # that run's fix too
             told[psd] = [issues[line] for line in lines if issues.get(line) and line not in settled]
             after[psd] = ["the PSD changed again on the branch: that push's own check tells" + (" the rest" if told[psd] else "")]
+            fixed[psd] = sorted(settled)
             continue
         lines = [line for line in (issues.get(line, line) for line in lines) if line]
         if by_bot:
@@ -2841,11 +2843,10 @@ def after_window(data: dict, landed: dict, tip: Optional[Snapshot], bot_moved: f
                 lines.append(f"PNG not made: {why}; export it in Photoshop")
             else:
                 lines.append(f"{basename(write['path'])} not updated: {why}; re-export it in Photoshop")
-        for write in entry.get("writes", []):   # R1's tags set as badges by the bot: not told once that write stands
-            if write.get("settles") and _fix_stands(entry, write, landed, here):
-                lines = [line for line in lines if line not in write["settles"]]
-        told[psd], after[psd] = list(dict.fromkeys(lines)), notes
-    return told, after
+        fixed[psd] = [line for write in entry.get("writes", [])     # R1's tags set as badges by the bot: that write stands
+                      if write.get("settles") and _fix_stands(entry, write, landed, here) for line in write["settles"]]
+        told[psd], after[psd] = [line for line in dict.fromkeys(lines) if line not in fixed[psd]], notes
+    return told, after, fixed
 
 
 def _fix_stands(entry: dict, write: dict, landed: dict, here: Optional[Head]) -> bool:
@@ -2933,7 +2934,8 @@ def land(plan_path: str, repository: str = "", dry_run: bool = False, local: str
     Returns:
         {"sha": the commit or "", "landed": [card], "included": [[card, path]] committed, "dropped": [[card, why, path]],
          "already": [[card, path]], "events": the included writes' changelog events (events_of),
-         "error": why nothing was committed, "told": {psd: [Discord lines]}, "after": {psd: [comment notes]}, "dry": dry_run,
+         "error": why nothing was committed, "told": {psd: [Discord lines]}, "after": {psd: [comment notes]},
+         "settled": {psd: [issues the bot's own fix settled]}, "dry": dry_run,
          "unread": a rerun that could not read the branch, "renamed": {old path: new} the commit renames}
     """
     out_dir = dirname(plan_path)
@@ -2944,7 +2946,7 @@ def land(plan_path: str, repository: str = "", dry_run: bool = False, local: str
     entries = [entry for entry in data["cards"] + [data.get("linked") or {}, data.get("fonts") or {}]
                if entry.get("writes")]  # + G2-G4's, the fonts'
     report = {"sha": "", "landed": [], "included": [], "dropped": [], "already": [], "error": "", "told": {}, "after": {},
-              "dry": dry_run, "unread": False, "events": [], "renamed": {}}
+              "settled": {}, "dry": dry_run, "unread": False, "events": [], "renamed": {}}
     if not entries and not any(entry.get("told") for entry in data["cards"]) and not data.get("renames"):
         return report
     tip, bot_moved = None, frozenset()
@@ -3017,7 +3019,7 @@ def land(plan_path: str, repository: str = "", dry_run: bool = False, local: str
                  and not _holds(entry, entry["psd"], here(entry["psd"]))]
         bot_moved = frozenset(entry["psd"] for entry in moved if _bot_changed(repository, local, tip.head, entry["psd"]))
         still = _still_open(moved, here, Source(local or data.get("clone", ""), repository))
-    report["told"], report["after"] = after_window(data, report, tip, bot_moved, still)
+    report["told"], report["after"], report["settled"] = after_window(data, report, tip, bot_moved, still)
     landed = {tuple(pair) for pair in report["included"]} if report["sha"] else set()
     report["records"] = [entry["records"] for entry in data["cards"]
                          if entry.get("records") and (entry["card"], entry["psd"]) in landed]
