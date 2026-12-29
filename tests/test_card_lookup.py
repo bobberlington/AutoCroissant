@@ -220,6 +220,25 @@ def test_guesses_cards_only(repo, monkeypatch):
     assert not any("section" in str(c) for c in sent[2] + sent[3])
 
 
+def test_term_title_has_its_words(repo, monkeypatch):
+    """A section's or chapter's title that is a term of the terms index: the link, then the term's words, its button
+    unless that is the link; any other title as before."""
+    monkeypatch.setattr(cm.stats_db, "rulebook", [{"id": "minions", "num": "15", "title": "Minions", "text": "", "sections": [
+        [2, 4, "SHADOW", "shadow"], [4, 6, "TIPS:", "tips"]]}])
+    repo.terms = qc.term_words({"Shadow": {"x": "Hides.", "see": "minions/shadow"}, "Minion": {"x": "Helps.", "text": "Helps."}})
+
+    def reply(query):
+        utils.dispatch_queue.clear()
+        qc.query_name(utils.make_simple_fake_interaction(1), query)
+        return [(kw["content"], kw.get("links")) for _, kw in utils.dispatch_queue]
+
+    page = f"{qc.SITE_URL}/#/rules/minions"
+    assert reply("shadow") == [(f"**SHADOW** is a section of **15. Minions**: {page}/shadow\n**Shadow** (terms index): Hides.", None)]
+    assert reply("minions") == [(f"**15. Minions** is a rulebook chapter: {page}\n**Minion** (terms index): Helps.",
+                                 [("Terms index", f"{qc.SITE_URL}/#/terms/Minion")])]
+    assert reply("tips") == [(f"**TIPS:** is a section of **15. Minions**: {page}/tips", None)]
+
+
 def test_ban_list_by_its_names(repo, monkeypatch):
     """The website's Constructed ban list answers to its names ('ban list', 'banlist'; not 'bans'): /query, its groups'
     cards (one reason's together) and page; the autocomplete (/query only); /query_rulebook: its notes and every group,

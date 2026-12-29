@@ -1474,9 +1474,11 @@ def query_name(interaction: Interaction, query: str, as_of: Optional[str] = None
         print(f"Search section: /query {query!r} -> {chapter_label(sections[0][0])}")
         links = [(chapter_label(c), f"{SITE_URL}/#/rules/{c['id']}/{slug}") for c, _, slug in sections]
         title, (said, more) = sections[0][1], _ability_note(query)
-        queue_message(interaction, (f"**{title}** is a section of **{links[0][0]}**: {links[0][1]}" if len(links) == 1 else
-                                    f"**{title}** is a section of {len(links)} rulebook chapters:\n"
-                                    + "\n".join(f"- **{n}**: {u}" for n, u in links)) + said, links=more)
+        text = (f"**{title}** is a section of **{links[0][0]}**: {links[0][1]}" if len(links) == 1 else
+                f"**{title}** is a section of {len(links)} rulebook chapters:\n"
+                + "\n".join(f"- **{n}**: {u}" for n, u in links)) + said
+        text, more = _term_after(query, text, more)
+        queue_message(interaction, text, links=more)
         return
     lost = None if how in ("exact", "renamed") else card_repo.lost_card(query)
     if lost:                                            # The Morgue's, before a guess
@@ -1538,6 +1540,15 @@ def _term_first(text: str, shown: list) -> tuple:
     if not term or any((name, title) == term[2] for name, groups, _ in shown for title, _ in groups):
         return "", []
     return term[0] + "\n\n", term[1]
+
+
+def _term_after(query: str, text: str, more: Optional[list]) -> tuple:
+    """A section's or chapter's reply (text, its buttons) with the words of the term query is (_term) on the next line, its
+    button first unless text has that link; as given for any other query."""
+    term = _term(query)
+    if not term:
+        return text, more
+    return f"{text}\n{term[0]}", [link for link in term[1] if link[1] not in text.split()] + (more or []) or None
 
 
 def _ability_note(query: str) -> tuple:
@@ -1626,10 +1637,11 @@ def _offered_chapter(query: str) -> Optional[dict]:
 
 
 def _post_chapter(interaction: Interaction, query: str, chapter: dict, said: str = "", more: Optional[list] = None):
-    """'**15. Minions** is a rulebook chapter: <its page>', then said (more: its buttons)."""
+    """'**15. Minions** is a rulebook chapter: <its page>', then said (more: its buttons) and a term's words (_term_after)."""
     print(f"Search chapter: /query {query!r} -> {chapter_label(chapter)}")
     page = f"{SITE_URL}/#/rules/{chapter['id']}"
-    queue_message(interaction, f"**{chapter_label(chapter)}** is a rulebook chapter: {page}{said}", links=more)
+    text, more = _term_after(query, f"**{chapter_label(chapter)}** is a rulebook chapter: {page}{said}", more)
+    queue_message(interaction, text, links=more)
 
 
 def _post_ban_list(interaction: Interaction, query: str) -> None:

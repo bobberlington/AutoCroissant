@@ -38,6 +38,8 @@ An older version posts its fields as the text export writes them (its printed ti
 embed, its picture of that day (a variant picture's own PNG), under the name the PNG had then (2026-12-28).
 A text with no exact or renamed hit that is a rulebook chapter's title (case and spaces ignored) gets that chapter's
 link instead of a guess ("**15. Minions** is a rulebook chapter: SITE_URL/#/rules/minions"; logs `Search chapter:`).
+A chapter's or section's reply to a text that is also a term of the terms index (below: `piercing`, `global turn`) has the
+term's words on the next line (`_term_after`, 2026-12-28), its button unless that is the link.
 Then the ban list's own name (`ban list`, `constructed ban list`, letters and digits only: `BAN_NAMES`) posts the ban
 list: '**Constructed ban list** is in the rulebook: SITE_URL/#/rules/banlist', then each group's cards, those of one
 reason together ('Marx, Fawful (antifun)'), in one message (`_post_ban_list`, 2026-11-22; logs `Search ban list:`);
@@ -221,7 +223,7 @@ on each side (`multihit` and `multi hit` find MULTI-HIT, `negation immune` negat
    title alone in it holds it, shows its first lines (OPENING, 400 characters) then its later lines holding the text,
    "…" only where lines are left out; the chapter's "# Title" line is not a line; messages are filled whole sections at
    a time. `/query` on a section's title that is no exact or renamed card (or icon) links it
-   (`#/rules/<chapter id>/<slug>`), after chapters and series. The ban list: its name lists all of it (its notes, then
+   (`#/rules/<chapter id>/<slug>`), after chapters and series, a term's words under it. The ban list: its name lists all of it (its notes, then
    every group), a group's heading that group (`ban_list_part`, 2026-11-22; the website's Rulebook search keeps it in
    the results too, app.js `banHit`). A text no line holds that is exactly a card's name, printed title, alias or old
    name adds '**Enfeebled** is a debuff card: /query Enfeebled' and a Card page link (`_card_pointer`, 2026-11-22;
