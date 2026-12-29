@@ -294,12 +294,49 @@ def test_star_move_changes_developer_deck(repo):
     assert again == save
 
 
-STAR_MOVE_LEAVES_HAND_PICKED_CARDS_CASES = ["other folder", "excluded", "rule matches nothing", "save unreadable"]
+def test_star_move_changes_the_versions_deck_at_its_copies(repo):
+    """A hand-picked card without add_new_since moves within its version (`where`) at the target's copies: two become one,
+    one becomes two (the added one's team fields empty); the other version's deck stays."""
+    one, two = "Items/Heal/1 Stars/", "Items/Heal/2 Stars/"
+    up, down = two + "Up.png", one + "Down.png"
+    repo.tree.update({p: "b" + p for p in (one + "K.png", up, down)})
+    repo.pngs = sorted(p for p in repo.tree if p.endswith(".png"))
+    ups = [_card("000002", up, 200, GMNotes="team"), _card("000003", up, 200)]
+    lone = _card("000005", down, 200)                                 # its key is Up's in the other deck
+    simple1 = _deck("aaaaaa", [_card("000001", one + "K.png", 100), *ups])
+    simple2 = _deck("bbbbbb", [_card("000004", A, 400), lone])
+    base2 = _deck("cccccc", [_card("000006", A, 500)])
+    save = {"ObjectStates": [simple1, simple2, base2]}
+    before, rule = deepcopy(base2), {"kind": "items", "partial": True}
+    rules = {"decks": {"aaaaaa": {"where": "Simple", "rule": {**rule, "count": 2, "folders": [one + "*.png"]}},
+                       "bbbbbb": {"where": "Simple", "rule": {**rule, "count": 1, "folders": [two + "*.png"]}},
+                       "cccccc": {"where": "Baseline", "rule": {**rule, "count": 1, "folders": [two + "*.png"]}}}}
+    report = tts._Report()
+    tts._sync_decks(save, rules, repo, Names(), report)
+    assert [c["GUID"] for c in simple2["ContainedObjects"]] == ["000004", "000002"]
+    assert simple2["ContainedObjects"][1] is ups[0] and ups[0]["GMNotes"] == "team" and ups[0]["Description"] == "damage"
+    assert [tts._face_path(c) for c in simple1["ContainedObjects"]] == [one + "K.png", down, down]
+    assert simple1["ContainedObjects"][1] is lone and lone["Description"] == "damage"
+    added = simple1["ContainedObjects"][2]
+    assert added["GUID"] not in ("000005", "000002") and added["Description"] == "" and "Tags" not in added
+    for deck in (simple1, simple2):
+        assert deck["DeckIDs"] == [c["CardID"] for c in deck["ContainedObjects"]]
+        assert deck["CustomDeck"] == {k: v for c in deck["ContainedObjects"] for k, v in c["CustomDeck"].items()}
+    assert base2 == before
+    assert [line.split("`: ")[1] for line in report.moved] == ["`aaaaaa` aaaaaa x2 -> `bbbbbb` bbbbbb",
+                                                               "`bbbbbb` bbbbbb -> `aaaaaa` aaaaaa x2"]
+    again = deepcopy(save)
+    tts._sync_decks(again, rules, repo, Names(), tts._Report())
+    assert again == save
+
+
+STAR_MOVE_LEAVES_HAND_PICKED_CARDS_CASES = ["other folder", "excluded", "rule matches nothing", "save unreadable",
+                                            "no deck of its version"]
 
 
 def test_star_move_leaves_hand_picked_cards(repo):
-    """Only a card whose stars changed moves: one from another folder or excluded by the rule stays, and so does
-    every card of a deck whose rule matches nothing or whose since save can't be read."""
+    """Only a card whose stars changed moves: one from another folder or excluded by the rule stays, and so does every
+    card of a deck whose rule matches nothing or whose since save can't be read, or whose version has no such deck."""
     for case in STAR_MOVE_LEAVES_HAND_PICKED_CARDS_CASES:
         three, four, fire = "Items/Heal/3 Stars/", "Items/Heal/4 Stars/", "Items/Fire/4 Stars/"
         for p in (three + "K.png", four + "L.png", four + "M.png", fire + "F.png"):
@@ -315,11 +352,15 @@ def test_star_move_leaves_hand_picked_cards(repo):
             rule3.update(folders=["Items/Heal/*/*.png"], exclude=[picked])
         if case == "save unreadable":
             rule3["add_new_since"] = "gone"
+        if case == "no deck of its version":
+            del rule3["add_new_since"]
         dev3 = _deck("aaaaaa", [_card("000001", three + "K.png", 100), _card("000002", picked, 200)])
         save = {"ObjectStates": [dev3, _deck("bbbbbb", [_card("000003", four + "L.png", 300)]),
                                  _deck("cccccc", [_card("000004", fire + "F.png", 400)])]}
-        rules = {"decks": {"aaaaaa": {"rule": rule3}, "bbbbbb": {"rule": {**rule, "folders": [four + "*.png"]}},
-                           "cccccc": {"rule": {**rule, "folders": [fire + "*.png"]}}}}
+        where = "Baseline" if case == "no deck of its version" else "Developer"
+        rules = {"decks": {"aaaaaa": {"rule": rule3, "where": where},
+                           "bbbbbb": {"rule": {**rule, "folders": [four + "*.png"]}, "where": "Developer"},
+                           "cccccc": {"rule": {**rule, "folders": [fire + "*.png"]}, "where": "Developer"}}}
         report = tts._Report()
         tts._sync_decks(save, rules, repo, Names(), report)
         assert picked in [tts._face_path(c) for c in dev3["ContainedObjects"]] and report.moved == []

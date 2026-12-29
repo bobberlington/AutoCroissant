@@ -7,8 +7,9 @@ Updater for the Tabletop Simulator save of the card table (TTS/Impossibility Sim
 Pins every repo image link to the commit that last changed the file, follows renames (the bake's Renamed trailers too), syncs complete decks with
 their rules (TTS/decks.json: missing repo cards added, an empty deck filled, cards outside the rule removed; a rule
 matching nothing leaves its deck alone), adds new cards to hand-picked decks whose rule has add_new_since (cards the
-save at that commit lacked; a card moved to other stars moves between those decks; no record: one taken out by hand
-comes back unless excluded), sets card Nicknames to the card browser's names made from a card data build's
+save at that commit lacked; no record: one taken out by hand comes back unless excluded), moves a card of a
+hand-picked deck whose stars changed to the same version's deck of its new stars (decks.json's where), sets card
+Nicknames to the card browser's names made from a card data build's
 stats.json (--names), writes TTS/Global.lua into the save as its global script (nobody edits the save's script by
 hand), and puts the rulebook's PDF (TTS/Rulebook/Rulebook.pdf, commands.rulebook_pages) in the Rulebooks bag as a
 Custom_PDF object.
@@ -468,7 +469,7 @@ class _Report:
         self.added: list = []           # (deck label, [(name, path, copies)])
         self.new: list = []             # the same, hand-picked decks (add_new_since)
         self.removed: list = []         # (deck label, [(name, path, copies)]): cards outside the deck's rule
-        self.moved: list = []           # cards moved between add_new_since decks (other stars)
+        self.moved: list = []           # cards moved between hand-picked decks (other stars)
         self.names_real: dict = {}      # (path, old, new) -> objects
         self.names_case: dict = {}
         self.unnamed: dict = {}         # (path, Nickname) -> objects: not on the website, kept
@@ -587,10 +588,25 @@ def _template(everything: list, deck: dict, back: str):
     return next(iter(backed + same + [o for o, _ in found]), None)
 
 
+def _new_card(card: dict, guids: set) -> dict:
+    """A copy of card with its own GUID, the team's fields empty."""
+    new = deepcopy(card)
+    while True:
+        new["GUID"] = token_hex(3)
+        if new["GUID"] not in guids:
+            break
+    guids.add(new["GUID"])
+    new.update(Description="", **{k: "" for k in CARD_SCRIPTS if k in new})
+    for k in CARD_EXTRAS:
+        new.pop(k, None)
+    return new
+
+
 def _sync_decks(save: dict, rules: dict, repo: _Repo, names: _Names, report: _Report) -> None:
     """Complete decks follow their rule: missing repo cards join (at the rule's usual count; an empty deck from a
     template card, at the deck's Transform), cards outside it leave. Hand-picked decks with add_new_since gain the
-    rule's cards the save at that commit lacked, and a card moved to other stars changes deck (_move_between)."""
+    rule's cards the save at that commit lacked; in any hand-picked deck a card moved to other stars changes deck
+    (_move_between)."""
     everything = list(_walk(save.get("ObjectStates")))
     guids = {o.get("GUID") for o, _ in everything}
     top = 0
@@ -598,7 +614,7 @@ def _sync_decks(save: dict, rules: dict, repo: _Repo, names: _Names, report: _Re
         top = max([top, o.get("CardID", 0) // 100 if isinstance(o.get("CardID"), int) else 0]
                   + [int(k) for k in (o.get("CustomDeck") or {}) if k.isdigit()])
     ids: dict = {}                                          # new image path -> its new CustomDeck id
-    top = _move_between(everything, rules, repo, report, top)
+    top = _move_between(everything, rules, repo, report, top, guids)
     for deck, parents in everything:
         if deck.get("Name") != "Deck":
             continue
@@ -667,16 +683,8 @@ def _sync_decks(save: dict, rules: dict, repo: _Repo, names: _Names, report: _Re
             name = names.of(path)
             copies = counts.get(path, count)
             for _ in range(copies):
-                card = deepcopy(sibling)
-                while True:
-                    card["GUID"] = token_hex(3)
-                    if card["GUID"] not in guids:
-                        break
-                guids.add(card["GUID"])
-                card.update(Nickname=name, Description="", CardID=ids[path] * 100, CustomDeck={str(ids[path]): deepcopy(face)})
-                card.update({k: "" for k in CARD_SCRIPTS if k in card})
-                for k in CARD_EXTRAS:
-                    card.pop(k, None)
+                card = _new_card(sibling, guids)
+                card.update(Nickname=name, CardID=ids[path] * 100, CustomDeck={str(ids[path]): deepcopy(face)})
                 if empty and "Transform" in deck:           # template from another deck: this deck's own
                     card["Transform"] = deepcopy(deck["Transform"])
                 cards.append(card)
@@ -703,56 +711,66 @@ def _sync_decks(save: dict, rules: dict, repo: _Repo, names: _Names, report: _Re
         deck["DeckIDs"] = [c.get("CardID", 0) for c in cards]
 
 
-def _move_between(everything: list, rules: dict, repo: _Repo, report: _Report, top: int) -> int:
-    """A card in an add_new_since deck whose image moved to other stars (its rule covers it only under its old ones)
-    moves, object and all, to the one other add_new_since deck whose rule now covers it. Decks whose rule matches
-    nothing or whose since save can't be read stay (_sync_decks reports them). A CustomDeck key the target uses for
-    another face: the target's key for this face, else a fresh id above top. Returns top."""
+def _move_between(everything: list, rules: dict, repo: _Repo, report: _Report, top: int, guids: set) -> int:
+    """A card in a hand-picked deck whose image moved to other stars (its rule covers it only under its old ones) moves,
+    object and all, to the one deck of the same version (`where`) whose rule now covers it, which then holds the copies
+    its rule says: extra ones go, missing ones are added. No such deck, a rule matching nothing or a since save that
+    can't be read: the card stays. A CustomDeck key the target uses for another face: the target's key for this face,
+    else a fresh id above top. Returns top."""
     stars = {m.group(0) for m in map(STARS_FOLDER.search, repo.pngs) if m}
-    since: dict = {}                                        # guid -> (deck, label, rule, rule cards)
+    picked: dict = {}                                       # guid -> (deck, label, version, rule, its cards' copies)
     for deck, _ in everything:
         try:
             entry = rules.get("decks", {}).get(deck.get("GUID", "")) or {}
             rule = entry.get("rule") or {}
-            if deck.get("Name") == "Deck" and rule.get("partial") and rule.get("add_new_since") and rule.get("count"):
-                wanted = set(_rule_cards(rule, repo.pngs))
-                if wanted and repo.carried(str(rule["add_new_since"])) is not None:
-                    since[deck["GUID"]] = (deck, f"`{deck['GUID']}` {deck.get('Nickname') or '(unnamed)'}", rule, wanted)
+            if deck.get("Name") == "Deck" and rule.get("partial") and rule.get("count"):
+                wanted = dict.fromkeys(_rule_cards(rule, repo.pngs), int(rule["count"]))
+                wanted.update({p: int(c) for p, c in (entry.get("odd_counts") or {}).items() if p in wanted})
+                since = rule.get("add_new_since")
+                if wanted and (not since or repo.carried(str(since)) is not None):
+                    label = f"`{deck['GUID']}` {deck.get('Nickname') or '(unnamed)'}"
+                    picked[deck["GUID"]] = (deck, label, entry.get("where"), rule, wanted)
         except (AttributeError, KeyError, TypeError, ValueError):
-            continue                                        # _sync_decks reports it
+            continue                                        # malformed: its cards stay
     touched: set = set()
-    for guid, (deck, label, rule, wanted) in since.items():
-        cards = deck.get("ContainedObjects") or []
-        for card in list(cards):
+    for guid, (deck, label, version, rule, wanted) in picked.items():
+        moving: dict = {}                                   # image path -> its cards here
+        for card in deck.get("ContainedObjects") or []:
             path = _face_path(card)
-            if not path or path not in repo.tree or path in wanted or not _other_stars(rule, path, stars):
-                continue
-            to = [g for g, (_, _, _, w) in since.items() if g != guid and path in w]
+            if path and path in repo.tree and path not in wanted and _other_stars(rule, path, stars):
+                moving.setdefault(path, []).append(card)
+        for path, cards in moving.items():
+            to = [g for g, (_, _, v, _, w) in picked.items() if g != guid and v == version and path in w]
             if len(to) != 1:
                 continue
-            target, to_label, _, _ = since[to[0]]
+            target, to_label, _, _, copies = picked[to[0]]
             held = target.setdefault("ContainedObjects", [])
+            lacking = max(0, copies[path] - sum(_face_path(c) == path for c in held))
             place = held[len(held) - 1].get("Transform") if held else target.get("Transform")
-            cards.remove(card)
-            if place is not None:
-                card["Transform"] = deepcopy(place)
-            held.append(card)
-            key = str(card.get("CardID", 0) // 100)
-            face = (card.get("CustomDeck") or {}).get(key) or (deck.get("CustomDeck") or {}).get(key)
-            faces = target.setdefault("CustomDeck", {})
-            if face is not None and faces.get(key, face) != face:   # the key shows another image there
-                key = next((k for k, v in faces.items() if v == face and k.isdigit()), None)
-                if key is None:
-                    top += 1
-                    key = str(top)
-                card["CardID"] = int(key) * 100 + card.get("CardID", 0) % 100
-                card["CustomDeck"] = {key: deepcopy(face)}
-            if face is not None:
-                faces[key] = deepcopy(face)
-            report.moved.append(f"{card.get('Nickname') or '?'} `{path}`: {label} -> {to_label}")
+            for card in cards:
+                deck["ContainedObjects"].remove(card)
+            for card in cards[:lacking]:
+                if place is not None:
+                    card["Transform"] = deepcopy(place)
+                held.append(card)
+                key = str(card.get("CardID", 0) // 100)
+                face = (card.get("CustomDeck") or {}).get(key) or (deck.get("CustomDeck") or {}).get(key)
+                faces = target.setdefault("CustomDeck", {})
+                if face is not None and faces.get(key, face) != face:   # the key shows another image there
+                    key = next((k for k, v in faces.items() if v == face and k.isdigit()), None)
+                    if key is None:
+                        top += 1
+                        key = str(top)
+                    card["CardID"] = int(key) * 100 + card.get("CardID", 0) % 100
+                    card["CustomDeck"] = {key: deepcopy(face)}
+                if face is not None:
+                    faces[key] = deepcopy(face)
+            held.extend([_new_card(cards[0], guids) for _ in range(lacking - len(cards))])
+            was, now = (f" x{n}" if n != 1 else "" for n in (len(cards), sum(_face_path(c) == path for c in held)))
+            report.moved.append(f"{cards[0].get('Nickname') or '?'} `{path}`: {label}{was} -> {to_label}{now}")
             touched.update((guid, to[0]))
     for guid in touched:
-        d = since[guid][0]
+        d = picked[guid][0]
         held = d.get("ContainedObjects") or []
         used = {str(c.get("CardID", 0) // 100) for c in held}
         d["CustomDeck"] = {k: v for k, v in (d.get("CustomDeck") or {}).items() if k in used}
@@ -904,7 +922,7 @@ def _render(report: _Report, head: list) -> str:
     section("Cards added", listed(report.added))
     section("New cards added (hand-picked decks, add_new_since)", listed(report.new))
     section("Cards removed (outside the deck's rule)", listed(report.removed))
-    section("Cards moved (other stars, add_new_since decks)", report.moved)
+    section("Cards moved (other stars, hand-picked decks)", report.moved)
     section("Nicknames changed", [f"`{p}`: '{old}' -> '{new}' ({n} card{'s' if n != 1 else ''})"
                                   for (p, old, new), n in sorted(report.names_real.items())])
     section("Nicknames changed (case/spacing only)", [f"`{p}`: '{old}' -> '{new}' ({n} card{'s' if n != 1 else ''})"

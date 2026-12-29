@@ -59,8 +59,10 @@ Description, GMNotes, Memo, Tags and scripts are the team's: never changed (role
 - **Rules file:** `TTS/decks.json` in the card repo (deck GUID -> folder globs, include/exclude, copies per card,
   `partial` for hand-picked decks; `add_new_since: <sha>` on a hand-picked rule adds every rule card the save at
   that commit lacked, renames followed (nothing is recorded: a card taken out by hand comes back unless the rule
-  excludes it; a card moved to other stars moves to that stars' `add_new_since` deck, a fresh CustomDeck id if its key
-  shows another image there; other hand-picked cards stay): the four "Creatures Developer Version" decks since 318001ea, 2026-10-22; a rule
+  excludes it): the four "Creatures Developer Version" decks since 318001ea, 2026-10-22; a card of any hand-picked deck
+  moved to other stars moves to the same version's (`where`) deck of those stars, at that rule's copies, a fresh
+  CustomDeck id if its key shows another image there (Developer decks only until 2026-12-29: Steady Body sat a month in
+  the Simple Version's 1★ items); with no such deck, and any other hand-picked card: stays; a rule
   without `count` leaves its deck alone). Edit it in TTSCardMaker and push; the Action
   picks it up. A rule that matches no PNG, or a malformed deck entry, leaves its deck alone and is listed
   under Errors. Rules only cover PNGs: a .jpg/.jpeg card in a complete deck is never removed.
