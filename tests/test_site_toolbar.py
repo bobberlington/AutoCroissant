@@ -1,8 +1,9 @@
 """
 The Cards toolbar's Grid/Table and S/M/L toggles (TTSCardMaker site/assets/grid.js toolbarHtml, in node): each button
 says whether it is on (aria-pressed, the same state as its .on colour) inside a named group. A control pressed by
-keyboard keeps the focus when its page is drawn again (app.js keepFocus, renderView, on fake elements). Loads the site
-from $AC_SITE_SRC (a TTSCardMaker checkout) or the clone (2026-11-16).
+keyboard keeps the focus when its page is drawn again (app.js keepFocus, renderView, on fake elements). A hand's new
+name changes in place, so the button being pressed stays (renderDeck's name box). Loads the site from $AC_SITE_SRC (a
+TTSCardMaker checkout) or the clone (2026-11-16).
 """
 import json
 import re
@@ -83,3 +84,25 @@ process.stdout.write(JSON.stringify({
     got = json.loads(done.stdout)
     assert {k: got.pop(k) for k in ("chip", "select", "max", "icon", "bar")} == {"chip": 3, "select": 1, "max": 1, "icon": 0, "bar": 1}
     assert got == {"lastOfBar": -1, "removed": -1, "mouse": -1, "section": -1, "dialog": -1, "scrolls": False}
+
+
+def test_naming_a_hand_redraws_nothing(tmp_path):
+    """The row in My decks follows the typing, leaving the box saves; only hands another tab changed meanwhile redraw."""
+    app = APP_JS.read_text(encoding="utf-8")
+    at = app.index('const nameInput = $("#deck-name")')
+    script = tmp_path / "name.mjs"
+    script.write_text("""
+const on = {}, log = [], box = { value: "", addEventListener: (t, f) => { on[t] = f; }, blur: () => log.push("left") };
+const label = { data: "Hand A " }, view = {}, $ = s => (s === "#deck-name" ? box : { firstChild: label });
+const d = { id: "a", name: "Hand A" }, S = { decks: [{ id: "b", name: "Hand B" }, d] };
+const D = { saveDecks: decks => log.push("saved " + decks.map(x => x.name).join(", ")) }, parseHash = () => ({}), renderDeck = () => log.push("redrawn");
+""" + app[at:app.index("\n}\n", at)] + """
+const name = text => { box.value = text; on.input?.(); const typed = label.data; on.change(); return [typed, box.value, ...log.splice(0)]; };
+const out = [name(" Kirby <3 "), name("  ")];
+S.decks = S.decks.map(x => ({ ...x }));                  // another tab's change: read again
+process.stdout.write(JSON.stringify([...out, name("Mine").slice(2)]));""", encoding="utf-8")
+    done = run_process(["node", str(script)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [["Kirby <3 ", "Kirby <3", "saved Hand B, Kirby <3", "left"],
+                                       ["Untitled hand ", "Untitled hand", "saved Hand B, Untitled hand", "left"],
+                                       ["saved Hand B, Mine", "redrawn"]]
