@@ -543,6 +543,26 @@ out([run(one, "aaa q ccc ddd eee"), run(one, "aaa ccc ddd eee", [0, 62]), run(on
     assert out[5:] == [None, None, None]   # a blank line after, before, inside the change
 
 
+def test_a_rewrapped_effect_word_keeps_its_glow(tmp_path):
+    """geoDraw: a word drawn by an effect layer (fx) that the wrap moves up a line takes its glow along, none left where it
+    was (bare: the crop without that layer). No such crop, or an edit of the word itself: retyped ("lines")."""
+    out = node(tmp_path, """
+const was = "aaa bbb ccc ddd eee", W = 100, H = 60, x = new Map(), ink = new Map();
+const lines = [[0, 11, 20], [12, 19, 32]].map(([s, e, base]) => { for (let i = s; i < e; i++) { x.set(i, 5 * (i - s)); if (was[i] !== " ") ink.set(i, [5 * (i - s), 5 * (i - s) + 4]); }
+  return { s, e, base, left: 0, right: 5 * (e - s), top: base - 8, bottom: base + 2, just: 0, para: 0 }; });
+const R = { was, lines, x, ink, frame: [0, 62] }, plain = new Uint8ClampedArray(W * H * 4), card = plain.slice(), at = (d, X, Y) => d[(Y * W + X) * 4 + 2];
+for (let y = 24; y < 34; y++) card.set([0, 0, 200, 255], (y * W + 15) * 4);   // ddd's glow
+const run = (now, bare) => { const buf = card.slice(), noop = () => ({});       // the plate's crop: the effect layer stays
+  const own = { canvas: { height: H }, getImageData: (_, y, w, h) => ({ data: buf.slice(y * W * 4, (y + h) * W * 4) }), putImageData: (im, _, y) => buf.set(im.data, y * W * 4) };
+  const ctx = new Proxy(own, { get: (o, k) => o[k] ?? noop });
+  const how = m.geoDraw(ctx, { R, plan: m.geoPlan(R, now), card, box: [0, 10, W, 49], fx: ["ddd"], bare, measure: (s, z) => s.length * z * 0.5, z: 10, grow: true, icons: {},
+    paras: m.tokenize(now, {}), text: now, look: { hx: 1, fill: [255, 255, 255], fam: "x" }, pitch: 12, W });
+  return [how, at(buf, 55, 16), at(buf, 15, 28)]; };
+const bare = () => [[0, 0, W, H, plain]];
+out([run("aaa ccc ddd eee", bare), run("aaa ccc ddd eee", null)[0], run("aaa ccc dqd eee", bare)[0]]);""")
+    assert out == [["wrap", 200, 0], "lines", "lines"]
+
+
 def test_a_growing_ability_measures_its_room_on_the_cards_lines(tmp_path):
     """geoRoom: the new lines on the card's own baselines (the first gone line's, its step), the lines after moved down by
     the added lines, the floor the inked lines' lowest bottom; a blank line is no ink (low: the lowest inked baseline)."""
