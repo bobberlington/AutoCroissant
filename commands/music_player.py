@@ -13,7 +13,6 @@ from typing import Optional
 
 import config
 from commands.utils import (
-    BREAK_LEN,
     queue_message,
     queue_command,
     split_long_message,
@@ -187,11 +186,18 @@ async def init_vc(interaction: Interaction) -> bool:
     return True
 
 
+def _list_names(interaction: Interaction, names: list[str], empty: str) -> None:
+    """Post the names, or the `empty` sentence when there are none."""
+    if not names:
+        queue_message(interaction, empty)
+    for part in split_long_message("\n".join(names)):
+        queue_message(interaction, f"```\n{part}```")
+
+
 def list_all_music(interaction: Interaction) -> None:
     """List all songs recursively."""
-    all_music = recursively_traverse(MUSIC_BASE_DIR)
-    for part in split_long_message(all_music):
-        queue_message(interaction, f"```\n{part}```")
+    lines = recursively_traverse(MUSIC_BASE_DIR).split("\n")
+    _list_names(interaction, [line for line in lines if line and line.strip() not in SKIP_FILES], NO_SONGS)
 
 
 def play_all(interaction: Interaction) -> None:
@@ -314,6 +320,7 @@ def skip(interaction: Interaction) -> None:
     """Skip the current song."""
     if _active():
         queue_message(interaction, f"Skipping song: {prev_music[len(prev_music) - 1] if prev_music else 'unknown'}")
+        state.loop_song = False                         # else the skipped song starts again
         state.vc.stop()
     else:
         queue_message(interaction, "Not currently playing a song.")
@@ -346,24 +353,12 @@ def pause(interaction: Interaction) -> None:
 
 def print_queue(interaction: Interaction) -> None:
     """Print the current queue."""
-    queue_msg = "```"
-    for q in music_queue:
-        queue_msg += q + '\n'
-        if len(queue_msg) > BREAK_LEN:
-            queue_message(interaction, f"{queue_msg}```")
-            queue_msg = "```"
-    queue_message(interaction, f"{queue_msg}```")
+    _list_names(interaction, list(music_queue), "The queue is empty.")
 
 
 def print_prev_queue(interaction: Interaction) -> None:
     """Print the previously played songs."""
-    queue_msg = "```"
-    for q in prev_music:
-        queue_msg += q + '\n'
-        if len(queue_msg) > BREAK_LEN:
-            queue_message(interaction, f"{queue_msg}```")
-            queue_msg = "```"
-    queue_message(interaction, f"{queue_msg}```")
+    _list_names(interaction, list(prev_music), "No previously played songs.")
 
 
 def _set_queue_aside() -> None:

@@ -72,7 +72,7 @@ music_commands = {
     "/play_all":                             "Queues every local song.",
     "/replay [song]":                        "Replays a song (0: this one, 1: the one before, ...).",
     "/replay_all":                           "Replays every played song in order.",
-    "/skip":                                 "Skips the song.",
+    "/skip":                                 "Skips the song and ends its loop.",
     "/loop":                                 "Loops the song (toggle).",
     "/list":                                 "Lists the local songs.",
     "/shuffle":                              "Shuffles the queue.",

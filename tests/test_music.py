@@ -107,3 +107,23 @@ def test_starts_at_once_take_one_song(voice):
         for start in [pool.submit(mp.play_next_song) for _ in range(3)]:
             start.result()
     assert voice.played == ["music/a"] and list(mp.music_queue) == ["music/b", "music/c"]
+
+
+def test_skip_leaves_a_looped_song(voice):
+    for name in "abc":
+        do(mp.play_music, ASK, name)
+    do(mp.loop, ASK)
+    assert do(mp.skip, ASK) == ["Skipping song: music/a", "Now playing: **music/b**"]
+    voice.stop()                                            # b ends: it does not loop
+    do(lambda: None)
+    assert voice.played == ["music/a", "music/b", "music/c"]
+
+
+def test_an_empty_list_says_so(voice, tmp_path):
+    (tmp_path / "music/.gitignore").touch()
+    assert do(mp.print_queue, ASK) == ["The queue is empty."]
+    assert do(mp.print_prev_queue, ASK) == ["No previously played songs."]
+    [listed] = do(mp.list_all_music, ASK)
+    assert sorted(listed.strip("`\n").split("\n")) == ["\t1.webm", "\t2.webm", "a", "b", "c", "p/"]
+    do(mp.delete_all_music, ASK)
+    assert do(mp.list_all_music, ASK) == [mp.NO_SONGS]
