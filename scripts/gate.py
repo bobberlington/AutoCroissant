@@ -29,6 +29,8 @@ COPY = ("global_config.py", "tests/conftest.py", "commands/card_guards.py")   # 
 PARSER = ("commands/psd_parser.py", "commands/psd_analyzer.py")
 
 
+NAMED_TESTS = re.compile(r"(?<!--ignore=)\btests/test_\w+\.py")      # a pytest command that names its test files
+
 def git(*args, cwd, check=True, **env) -> str:
     """git's output, trailing newlines cut; a failure ends the script with git's own words."""
     done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, **env})
@@ -216,7 +218,8 @@ def workers() -> tuple:
 
 
 def other_suites(common: str) -> set:
-    """Folders where another AutoCroissant pytest runs: a worktree or a plain copy (never prints a command line)."""
+    """Folders where another whole AutoCroissant suite runs: a worktree or a plain copy (never prints a command line). A run that
+    names its test files is no suite: many agents' small ones kept a ship waiting for good (2026-12-28)."""
     def ours(pid):
         out = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
         cwd = next((x[1:] for x in out.splitlines() if x[0] == "n"), "")
@@ -227,7 +230,7 @@ def other_suites(common: str) -> set:
     found = set()
     for line in subprocess.run(["ps", "-Ao", "pid=,ppid=,ucomm=,args="], capture_output=True, text=True).stdout.splitlines():
         pid, parent, name, *args = line.split(None, 3)
-        if "python" in name.lower() and args and "pytest" in args[0]:
+        if "python" in name.lower() and args and "pytest" in args[0] and not NAMED_TESTS.search(args[0]):
             found.add(ours(pid) or ours(parent))              # an -n 0 run's own cwd is a temp dir
     return found - {None}
 
