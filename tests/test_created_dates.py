@@ -178,7 +178,7 @@ def test_query_embed_says_created(monkeypatch):
 
 
 def test_metadata_and_exports_show_created(monkeypatch, tmp_path):
-    """to_dict's created: the metadata view (/query as_of) lists it after timestamp, both exports
+    """to_dict's created: the metadata view (/query as_of) lists it after path, both exports
     carry it (CSV: a created column). The exports keep non-ASCII and write creatures as hp/def/atk/spd."""
     import csv
     import commands.psd_analyzer as pa
@@ -189,7 +189,7 @@ def test_metadata_and_exports_show_created(monkeypatch, tmp_path):
     twins.ability = "Uses: ∞"
     monkeypatch.setattr(pa, "get_card_aliases", lambda name=None: [] if name else {})
     lines = pa._format_metadata(goombella, "Goombella").split("\n")
-    assert lines[lines.index("created: 2023-10-13") - 1].startswith("timestamp: ")
+    assert lines[lines.index("created: 2023-10-13") - 1].startswith("path: ")
     assert "created: before 2020" in pa._format_metadata(pep, "Pep Drink").split("\n")
     assert pep.to_dict()["created"] == "2020-07-21"             # the gates' to_dict keeps the date
     monkeypatch.chdir(tmp_path)

@@ -1963,11 +1963,24 @@ def _query_as_of(interaction: Interaction, query: str, as_of: str) -> None:
         return
     page = card_repo.site_url(key) if key else None      # an older version: its stored data, its image of that day
     links = [("Card page", page)] if page else []
-    png = _pngs_beside(card.path)[-1]
-    found = commit_before(card_repo.repository, png, end) if card.path else None
+    pngs = [card_repo.git_files.get(key)] if copy or picture1 else []      # its own: its PSD's PNG is another picture
+    if card.path and not (picture1 and index >= len(theirs)):
+        pngs.append(_pngs_beside(card.path)[-1])
+    path, found = next((at for at in (_png_at(png, end) for png in pngs) if at[1]), (None, None))
+    picture = {}
     if found is not None:
-        links.append((f"Image ({_day(found[1])})", raw_url_at(card_repo.repository, png, found[0])))
-    queue_message(interaction, f"{line}\n```{_format_metadata(card, name)}```", links=links or None)
+        url = raw_url_at(card_repo.repository, path, found[0])
+        links.append((f"Image ({_day(found[1])})", url))
+        picture["embed"] = Embed(title=shown, url=page).set_image(url=url)
+    queue_message(interaction, f"{line}\n```{_format_metadata(card, name)}```", links=links or None, **picture)
+
+
+def _png_at(png: Optional[str], end: float) -> tuple:
+    """A PNG before end under the name it had that day: (path, repo_history.commit_before of it), or (None, None)."""
+    path, found = png, None
+    while path and (found := commit_before(card_repo.repository, path, end)) is None:
+        path = renamed_from(card_repo.repository, path)
+    return (path, found) if found else (None, None)
 
 
 def _pngs_beside(psd: Optional[str]) -> list:
@@ -2024,9 +2037,7 @@ def _image_at(png: Optional[str], end: float, read: float) -> tuple:
     Returns:
         (raw url, or None for today's image; a line saying which image it is, or "" when it is today's and that day's)
     """
-    path, found = png, None
-    while path and (found := commit_before(card_repo.repository, path, end)) is None:
-        path = renamed_from(card_repo.repository, path)
+    path, found = _png_at(png, end)
     if found is None:
         return (None, "Image: today's (that day's is not known)." if end <= (read or 0.0) else "")
     sha, at, later = found

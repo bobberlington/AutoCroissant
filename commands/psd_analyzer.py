@@ -88,10 +88,22 @@ def _creatures(card: CardInfo) -> list[str]:
     return [f"{c.hp}/{c.defense}/{c.attack}/{c.speed}" for c in card.creatures or ()]
 
 
+def _plain(card: CardInfo) -> dict:
+    """_shown as text: lists joined by commas, every creature on one line."""
+    row = {key: ', '.join(map(str, value)) if isinstance(value, list) else value for key, value in _shown(card).items()}
+    if card.creatures:
+        row["creatures"] = '; '.join(_creatures(card))
+    return row
+
+
 def _format_metadata(card: CardInfo, name: str) -> str:
-    """A stored version's fields one per line: aliases first, COLUMN_ORDER, then any other keys. A field its reading could
-    not know (card_history.unknown) says unknown, but a stored ability text (the website's history lists it)."""
-    metadata = _shown(card)
+    """A stored version's fields one per line, as the text export writes them, its printed title as title; no timestamp
+    (its last reading: /query as_of says from and until). A field its reading could not know (card_history.unknown)
+    says unknown, but a stored ability text (the website's history lists it)."""
+    metadata = _plain(card)
+    metadata.pop("timestamp", None)
+    if "display_name" in metadata:
+        metadata["title"] = metadata.pop("display_name")
     aliases = get_card_aliases(name)
     if aliases:
         metadata['aliases'] = ', '.join(aliases)
@@ -119,15 +131,12 @@ def _field_lines(metadata: dict) -> list[str]:
 
 def _export_fields(card: CardInfo, aliases: str) -> list[str]:
     """The text export's 'key: value' lines: plain lists, every creature on one line, the timestamp's day."""
-    row = _shown(card)
+    row = _plain(card)
     row.pop("display_name", None)                     # the card's heading
     if aliases:
         row["aliases"] = aliases
     row["timestamp"] = _day(card.timestamp)
-    if card.creatures:
-        row["creatures"] = '; '.join(_creatures(card))
-    return _field_lines({key: ', '.join(map(str, value)) if isinstance(value, list) else value
-                         for key, value in row.items()})
+    return _field_lines(row)
 
 
 # ========================

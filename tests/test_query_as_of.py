@@ -120,7 +120,7 @@ def test_an_old_version_says_what_its_reading_could_not_know(db):
     assert "types: unknown (read before parser 2, 2026-10-21)" in first and "fire" not in first
     assert "ability: unknown (no ability layer)" in first
     assert "stats: unknown (no stats found)" in first and "hp: " not in first
-    assert "types: ['dark']" in _texts("Tainted Bethany", "2026-02-07")[0]
+    assert "\ntypes: dark\n" in _texts("Tainted Bethany", "2026-02-07")[0]
 
 
 def test_the_current_card_posts_its_image(db):
@@ -164,8 +164,9 @@ def test_heads_name_the_printed_titles_as_query(db):
         f"**Bethany's Copy** (same card as TAINTED BETHANY) as of 2026-02-10 {HEAD}version 2 of 5, ")
 
 
-def test_a_variant_picture_goes_back_through_its_picture_1(db):
-    """Picture 2 of Bethany's PSD with no history of its own: older dates answer from picture 1's (owner 10-25)."""
+def test_a_variant_picture_goes_back_through_its_picture_1(db, tmp_path, monkeypatch):
+    """Picture 2 of Bethany's PSD with no history of its own: older dates answer from picture 1's (owner 10-25), with its
+    own PNG of that day (Stubborn Queen's button opened Stubborn King)."""
     current = cm.stats_db.stats["Tainted Bethany"]
     cm.stats_db.stats["Bethany Two"] = _card("Bethany Two", BETHANY, current.timestamp, "Current text.", blob="d" * 40,
                                              variant=2, variant_of="Tainted Bethany", duplicate_of="Tainted Bethany")
@@ -175,6 +176,9 @@ def test_a_variant_picture_goes_back_through_its_picture_1(db):
     assert "ability: Second text." in text
     assert _texts("Bethany Two", "2026-10-21")[0].startswith(
         f"**Bethany Two** as of 2026-10-21 {HEAD}the current card (version 5 of 5)")
+    _clone(tmp_path, monkeypatch, [(_at(2026, 2, 1), {f"{BETHANY}.png": b"1",
+                                                      "Creatures/Isaac/4 Stars/Bethany_Two.png": b"2"})])
+    assert _texts("Bethany Two", "2026-02-10")[0].endswith("/Bethany_Two.png")
 
 
 def test_a_renamed_card_goes_back_through_its_old_names(db):
@@ -284,8 +288,8 @@ def _clone(tmp_path, monkeypatch, steps):
 
 def test_the_image_of_that_day(db, tmp_path, monkeypatch):
     """Hiveblood: the current card's start carried back to 2026-02 while its PNG was re-rendered 2026-10-22. as_of a
-    day in between posts the PNG of that day (pinned to its commit), after the re-render today's; an old version links
-    its own image of that day. Without the history clone a carried day says today's image is shown."""
+    day in between posts the PNG of that day (pinned to its commit), after the re-render today's; an old version posts
+    and links its own image of that day. Without the history clone a carried day says today's image is shown."""
     current = cm.stats_db.stats["Tainted Bethany"]
     current.version = {"from": _at(2026, 2, 7, 21, 0), "from_commit": None, "cause": "legacy", "legacy": False}
     cm.stats_db.old_stats["Tainted Bethany"][1:] = []
@@ -301,6 +305,7 @@ def test_the_image_of_that_day(db, tmp_path, monkeypatch):
     old = _ask("Tainted Bethany", "2026-02-01")[0]
     assert old["links"][1] == ("Image (2026-01-30)", f"https://raw.githubusercontent.com/{qc.card_repo.repository}/"
                                                      f"{first}/{png}")
+    assert (old["embed"].title, old["embed"].image.url) == ("Tainted Bethany", old["links"][1][1])
     import commands.repo_history as rh
     import subprocess
     work = tmp_path / "cards"                                              # deleted later: never the deleting commit

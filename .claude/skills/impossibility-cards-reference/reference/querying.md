@@ -34,6 +34,8 @@ autocroissant-config-and-flags). `/query as_of` guesses the same way over card a
 renamed card's old name finds its card of today, as /query (2026-11-19; it answered the old name's archive after
 the rename). A day before a live card's oldest stored version posts its picture of that day from the card repo with
 its Card page ("no stored card data is that old"), else the sentence with its Created date and Card page (2026-11-19).
+An older version posts its fields as the text export writes them (its printed title as `title`, no timestamp) and, in an
+embed, its picture of that day (a variant picture's own PNG), under the name the PNG had then (2026-12-28).
 A text with no exact or renamed hit that is a rulebook chapter's title (case and spaces ignored) gets that chapter's
 link instead of a guess ("**15. Minions** is a rulebook chapter: SITE_URL/#/rules/minions"; logs `Search chapter:`).
 Then the ban list's own name (`ban list`, `constructed ban list`, letters and digits only: `BAN_NAMES`) posts the ban
