@@ -1,11 +1,13 @@
 """Admin-only commands (2026-10-22): an admin passes, a non-admin is refused, a non-admin's reminder refuses at fire time."""
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 
 import commands.analytics as an
 import commands.card_sync as cs
+import commands.management as mg
 import commands.utils as utils
 import main
 
@@ -93,3 +95,23 @@ def test_purge_never_runs_from_a_reminder(setup):
     sent = _fire(GATED["purge"][2], ADMIN)
     assert setup == [] and len(sent) == 1 and "`user` is required" in sent[0]
 
+
+def test_channel_messages_stay_private_and_ping_nobody(monkeypatch):
+    """Each part needs its own flag: only the first inherits the private defer."""
+    class Channel:
+        name = "proposals"
+
+        async def history(self, limit):
+            for i in range(limit):
+                yield SimpleNamespace(author=SimpleNamespace(name="a"), created_at=datetime(2026, 1, 1), attachments=[],
+                                      content=f"<@1> @everyone message {i} " + "x" * 40)
+    monkeypatch.setattr(mg, "TextChannel", Channel)
+    inter, sent = _interaction(ADMIN), []
+
+    async def send(content, **kwargs):
+        sent.append((content, kwargs))
+    inter.followup = SimpleNamespace(send=send)
+    inter.client = SimpleNamespace(get_guild=lambda _: SimpleNamespace(name="g", get_channel=lambda _: Channel()))
+    asyncio.run(mg.get_channel_messages(inter, "1", "2"))
+    assert len(sent) > 1 and "message 49 " in sent[0][0] and "message 0 " in sent[len(sent) - 1][0]   # oldest first
+    assert all(kw.get("ephemeral") is True and kw["allowed_mentions"].to_dict() == {"parse": []} for _, kw in sent)

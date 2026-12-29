@@ -1,4 +1,4 @@
-from discord import Interaction, TextChannel, Message, Forbidden, HTTPException
+from discord import AllowedMentions, Interaction, TextChannel, Message, Forbidden, HTTPException
 from typing import Optional
 
 from commands.utils import queue_message, split_long_message
@@ -185,8 +185,8 @@ async def get_channel_messages(interaction: Interaction,
             f"in {guild.name}:\n\n" + "\n".join(reversed(messages))
         )
 
-        for chunk in message_chunks:
-            await interaction.followup.send(chunk)
+        for chunk in message_chunks:                    # only the first inherits the defer's privacy
+            await interaction.followup.send(chunk, ephemeral=True, allowed_mentions=AllowedMentions.none())
     except Forbidden:
         queue_message(interaction, "I don't have permission to read messages in that channel.")
 
