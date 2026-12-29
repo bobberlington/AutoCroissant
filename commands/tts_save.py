@@ -9,9 +9,9 @@ their rules (TTS/decks.json: missing repo cards added, an empty deck filled, car
 matching nothing leaves its deck alone), adds new cards to hand-picked decks whose rule has add_new_since (cards the
 save at that commit lacked; a card moved to other stars moves between those decks; no record: one taken out by hand
 comes back unless excluded), sets card Nicknames to the card browser's names made from a card data build's
-stats.json (--names), writes the global script from TTS/Global.lua (nobody edits the save's script by hand) and
-regenerates its resizeTargets table, and puts the rulebook's PDF
-(TTS/Rulebook/Rulebook.pdf, commands.rulebook_pages) in the Rulebooks bag as a Custom_PDF object.
+stats.json (--names), writes TTS/Global.lua into the save as its global script (nobody edits the save's script by
+hand), and puts the rulebook's PDF (TTS/Rulebook/Rulebook.pdf, commands.rulebook_pages) in the Rulebooks bag as a
+Custom_PDF object.
 An existing card's Description, GMNotes, Memo, Tags and scripts are left to the team, never changed; new cards start
 with them empty. When something changed it writes <stem>.<time>.bak.json, <stem>.report.md and <stem>.message.txt
 (the commit subject) next to the save. The shas in the links are the only state.
@@ -22,7 +22,7 @@ from datetime import datetime
 from json import dumps, load, loads
 from os import remove, replace
 from os.path import basename, exists, expanduser, join, splitext
-from re import DOTALL, MULTILINE, compile as regex, escape, sub
+from re import compile as regex, escape, sub
 from secrets import token_hex
 from subprocess import CalledProcessError, TimeoutExpired
 from types import SimpleNamespace
@@ -35,7 +35,7 @@ from commands.card_edits import CardAuthors
 from commands.card_models import RENAMED, card_name as _stem, picture_only, rename_trailer
 from commands.git_commit import git as _git, plural as _plural
 from commands.repo_history import batch_env, pinned_ref, refresh
-from commands.rulebook_pages import PAGES_JSON, PDF_FILE, read_pages
+from commands.rulebook_pages import read_pages
 from global_config import (CARD_BRANCH, CARD_REPO, EDITS_PATH, HISTORY_CLONE, LOCAL_DIR_LOC, RAW_BASE, RULEBOOK_PAGES, RULES_PATH,
                            SITE_URL, TTS_SAVE_PATH)
 
@@ -54,11 +54,7 @@ PDF_NAME = "Rulebook"                        # the PDF object's Nickname when ma
 PDF_SCALE = 3.0                              # its size when made (a 1080x1920 page); the team may resize it
 CARD_FOLDERS = ("Creatures/", "Items/", "Field/", "N.M.E/", "Auxiliary/")   # build_site.CARD_FOLDERS
 SKIP_PARTS = ("MDW", "Markers")                                             # build_site.SKIP_PARTS
-LARGE_CARDS = "Auxiliary/Creatures/"         # the Lua resizeTargets table lists these by Nickname
-CREATURES = "Creatures/"                    # ... and the creatures a minions rule includes (minion-sized decks)
-LUA_TABLE = regex(r"(resizeTargets\s*=\s*\{\n)(.*?)(\n\})", DOTALL)
-GLOBAL_LUA = "TTS/Global.lua"               # the save's global script (resizeTargets' rows are the updater's)
-LUA_ROW = regex(r'^(\s*)\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=\s*(.*?)\s*,?\s*$', MULTILINE)
+GLOBAL_LUA = "TTS/Global.lua"               # the save's global script
 STARS_FOLDER = regex(r"(?<=/)\d+ Stars(?=/)")
 JSON_ESCAPED = {"\u0085": "\\u0085", "\u2028": "\\u2028", "\u2029": "\\u2029"}   # TTS (Newtonsoft) escapes these
 CARD_EXTRAS = ("States", "AttachedDecals", "ChildObjects", "Tags", "Memo")      # not copied onto new cards
@@ -137,8 +133,7 @@ def _walk(objects, parents=()):
 
 def _strings(value, fn, top=False):
     """Apply fn to every string holding a repo link, in place inside containers (a card's TEAM_FIELDS skipped; top: the
-    save, whose global script is Global.lua's (its links live data on main but pages.json's, which _global_script pins
-    with the PDF) and whose UI stays as it is)."""
+    save, whose global script is Global.lua's and whose UI stays as it is)."""
     if isinstance(value, dict):
         card = value.get("Name") in CARD_NAMES
         for k, v in value.items():
@@ -165,10 +160,6 @@ def _face_path(card: dict):
     entry = _entry(card)
     m = LINK.fullmatch((entry or {}).get("FaceURL") or "")
     return unquote(m.group(2)) if m else None
-
-
-def _lua_key(name: str) -> str:
-    return '["' + name.replace("\\", "\\\\").replace('"', '\\"') + '"]'
 
 
 def _dump(value, indent: str = "") -> str:
@@ -482,8 +473,6 @@ class _Report:
         self.names_case: dict = {}
         self.unnamed: dict = {}         # (path, Nickname) -> objects: not on the website, kept
         self.stale: list = []
-        self.lua_added: list = []
-        self.lua_removed: list = []
         self.script: list = []          # the global script written from Global.lua
         self.rulebook: list = []        # the Rulebooks bag's changes, one line each
         self.left: list = []
@@ -806,79 +795,16 @@ def _fix_cards(save: dict, repo: _Repo, names: _Names, report: _Report) -> None:
 
 
 def _global_script(save: dict, repo: _Repo, report: _Report) -> None:
-    """The save's global script from TTS/Global.lua (a missing file leaves it alone); the script's resizeTargets rows
-    stay the save's, for _resize_targets to regenerate; its pages.json link pinned to the PDF's commit (the Rulebooks
-    bag's link), so the page list is the PDF's (main when history doesn't know the PDF)."""
-    pages = f"{RULEBOOK_PAGES}/{PAGES_JSON}"
-    ref = repo.sha(f"{RULEBOOK_PAGES}/{PDF_FILE}")
+    """The save's global script is TTS/Global.lua as it is (a missing file leaves it alone): nothing of the save's goes
+    in, as Tabletop Simulator 2.0 asks each host again about a script that changed."""
     try:
         with open(join(repo.checkout, GLOBAL_LUA), encoding="utf-8") as f:
-            text = f.read().replace("\r\n", "\n")
+            text = f.read()
     except OSError:
         return
-    old = save.get("LuaScript") or ""
-    now, mine = LUA_TABLE.search(old), LUA_TABLE.search(text)
-    if not mine:
-        report.errors.append(f"{GLOBAL_LUA}: no resizeTargets table; the save's script left as it is.")
-        return
-    if now:                                             # the rows the updater keeps
-        text = text[:mine.start(2)] + now.group(2) + text[mine.end(2):]
-    if ref:
-        text = text.replace(f"{RAW}{CARD_BRANCH}/{pages}", f"{RAW}{ref}/{pages}")
-    if text != old:
+    if text != save.get("LuaScript"):
         save["LuaScript"] = text
         report.script.append(f"`{GLOBAL_LUA}` written into the save")
-
-
-def _minion_creatures(rules: dict, pngs: list) -> set:
-    """Creature images a minions rule includes (Stubborn Queen): played from minion-sized decks, resized like
-    Auxiliary/Creatures."""
-    found = set()
-    for entry in rules.get("decks", {}).values():
-        rule = entry.get("rule") if isinstance(entry, dict) else None
-        if isinstance(rule, dict) and rule.get("kind") == "minions":
-            try:
-                found |= {p for p in _rule_cards(rule, pngs) if p.startswith(CREATURES)}
-            except (AttributeError, TypeError):             # a malformed rule: _sync_decks reports it
-                pass
-    return found
-
-
-def _resize_targets(save: dict, repo: _Repo, names: _Names, report: _Report, rules) -> None:
-    """The global script's resizeTargets table lists the large creatures by their Nicknames in the save (decks.json
-    unread: rows are only added, so a minions deck's creature keeps its row)."""
-    lua = save.get("LuaScript") or ""
-    m = LUA_TABLE.search(lua)
-    if not m:
-        report.errors.append("LuaScript: no resizeTargets table found.")
-        return
-    rows = LUA_ROW.findall(m.group(2))
-    lines = [line for line in m.group(2).split("\n") if line.strip()]
-    if len(rows) != len(lines) or any("--" in line for line in lines):
-        report.errors.append("LuaScript: resizeTargets has rows the updater doesn't understand; table left alone.")
-        return
-    old = {key.replace('\\"', '"').replace("\\\\", "\\"): value for _, key, value in rows}
-    minion = _minion_creatures(rules, repo.pngs) if rules is not None else set()
-    large = lambda path: path.startswith(LARGE_CARDS) or path in minion
-    nicks: dict = {}                                        # large card path -> its Nicknames in the save
-    for card, _ in _walk(save.get("ObjectStates")):
-        path = _face_path(card) if card.get("Name") in CARD_NAMES else None
-        if path and large(path) and card.get("Nickname"):
-            nicks.setdefault(path, set()).add(card["Nickname"])
-    wanted = {n for ns in nicks.values() for n in ns}        # cards in the save, even when their image is gone
-    wanted |= {names.of(p) for p in repo.pngs if large(p) and p not in nicks}
-    if rules is None:
-        wanted |= set(old)
-    wanted = sorted(wanted, key=lambda k: (k.lower(), k))
-    if not wanted:
-        return
-    indent = rows[0][0] if rows else "    "
-    width = max(len(_lua_key(k)) for k in wanted)
-    body = "\n".join(f"{indent}{_lua_key(k).ljust(width)} = {old.get(k, 'true')}," for k in wanted)
-    if body != m.group(2):
-        save["LuaScript"] = lua[:m.start(2)] + body + lua[m.end(2):]
-    report.lua_added = [k for k in wanted if k not in old]
-    report.lua_removed = [k for k in old if k not in wanted]
 
 
 def _rulebook(save: dict, repo: _Repo, report: _Report) -> None:
@@ -986,7 +912,6 @@ def _render(report: _Report, head: list) -> str:
     section("Nicknames kept (not on the website)", [f"`{p}`: '{old}' ({n} card{'s' if n != 1 else ''})"
                                                     for (p, old), n in sorted(report.unnamed.items())])
     section("CustomDeck keys fixed", report.stale)
-    section("resizeTargets", [f"added `{k}`" for k in report.lua_added] + [f"removed `{k}`" for k in report.lua_removed])
     section("Global script", report.script)
     section("Rulebook", report.rulebook)
     section("Images gone from the repo (report only)",
@@ -1008,7 +933,6 @@ def _commit_message(report: _Report) -> str:
              f"{_plural(len(report.renamed), 'rename')} followed" if report.renamed else "",
              f"{_plural(len(report.moved), 'card')} moved" if report.moved else "",
              f"{_plural(names, 'Nickname')} fixed" if names else "",
-             "resizeTargets updated" if report.lua_added or report.lua_removed else "",
              "rulebook pages updated" if report.rulebook else "",
              "global script updated" if report.script else ""]
     return "TTS save: " + (", ".join(p for p in parts if p) or "updated")
@@ -1030,7 +954,6 @@ def _update(save_path: str, names_from: str = "", baked: str = "") -> tuple:
             _sync_decks(save, rules, repo, names, report)
         _fix_cards(save, repo, names, report)
         _global_script(save, repo, report)
-        _resize_targets(save, repo, names, report, rules)
         _rulebook(save, repo, report)
 
     out = _dump(save).encode("utf-8")

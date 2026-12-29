@@ -507,55 +507,20 @@ def test_pin_links_follow_a_moved_and_redrawn_card(repo, monkeypatch):
     assert tile["CustomImage"]["ImageURL"] == f"{RAW}c0ffee1/{tts._encode(B)}" and report.renamed == {moved: (B, 1)}
 
 
-def test_global_script_from_its_file(tmp_path):
-    """TTS/Global.lua is the save's global script (owner 10-30: never edited in the save; the UI left alone); the
-    save's resizeTargets rows stay for _resize_targets; its pages.json link goes to the PDF's commit (main when history
-    doesn't know it); a file without the table leaves the script; a second run changes nothing."""
-    (tmp_path / "TTS").mkdir()
-    pages = f"{tts.RAW}main/TTS/Rulebook/pages.json"
-    (tmp_path / "TTS" / "Global.lua").write_text(f'-- new\nlocal resizeTargets = {{\n    ["X"] = true,\n}}\nlocal PAGES_URL = "{pages}"\n',
-                                                 encoding="utf-8")
+def test_global_script_is_its_file(tmp_path):
+    """The save's global script is TTS/Global.lua byte for byte (owner 10-30: never edited in the save; the UI left
+    alone), its live links on main too, whatever the save held (12-28: TTS 2.0 asks each host again about a changed
+    script); a second run changes nothing; no file leaves the script."""
+    text = f'-- “new”\nlocal PAGES_URL = "{tts.RAW}main/TTS/Rulebook/pages.json"\n'
+    put(tmp_path, "TTS/Global.lua", text.encode())
     save = {"LuaScript": '-- old\nlocal resizeTargets = {\n    ["Big"] = true,\n}\n', "XmlUI": ""}
-    asked = []
-    repo = SimpleNamespace(checkout=str(tmp_path), sha=lambda p: asked.append(p) or "abc1234")
-    report = tts._Report()
-    tts._global_script(save, repo, report)
-    pinned = f"{tts.RAW}abc1234/TTS/Rulebook/pages.json"
-    assert save["LuaScript"] == f'-- new\nlocal resizeTargets = {{\n    ["Big"] = true,\n}}\nlocal PAGES_URL = "{pinned}"\n' and save["XmlUI"] == ""
-    assert len(report.script) == 1 and asked[0] == "TTS/Rulebook/Rulebook.pdf"
-    again = tts._Report()
-    tts._global_script(save, repo, again)
-    assert again.script == []
-    unknown = {"LuaScript": "", "XmlUI": ""}
-    tts._global_script(unknown, SimpleNamespace(checkout=str(tmp_path), sha=lambda p: None), tts._Report())
-    assert f'PAGES_URL = "{pages}"' in unknown["LuaScript"]
-    (tmp_path / "TTS" / "Global.lua").write_text("-- no table\n", encoding="utf-8")
-    broken = tts._Report()
-    tts._global_script(save, repo, broken)
-    assert "resizeTargets" in save["LuaScript"] and broken.errors
-
-
-def test_resize_targets_list_minion_creatures(repo):
-    """resizeTargets: Auxiliary/Creatures and the creatures a minions rule includes (Stubborn Queen comes out of the
-    Minions decks at creature size); other creatures stay off; decks.json unread: rows are only added."""
-    aux, queen, king = "Auxiliary/Creatures/M.png", "Creatures/Other/2 Stars/Q.png", "Creatures/Other/2 Stars/K.png"
-    for p in (aux, queen, king):
-        repo.tree[p] = "b" + p
-    repo.pngs = sorted(p for p in repo.tree if p.endswith(".png"))
-    minions = {"kind": "minions", "folders": ["Auxiliary/Creatures/*.png"], "include": [queen], "count": 1}
-    rules = {"decks": {"aaaaaa": {"rule": minions}, "bbbbbb": {"rule": "oops"},
-                       "cccccc": {"rule": {"kind": "creatures", "folders": ["Creatures/Other/2 Stars/*.png"]}}}}
-    lua = 'local resizeTargets = {\n    ["M"] = true,\n}\n'
-    save = {"ObjectStates": [_deck("aaaaaa", [_card("000001", aux, 100), _card("000002", queen, 200)])], "LuaScript": lua}
-    tts._resize_targets(save, repo, Names(), report := tts._Report(), None)
-    assert save["LuaScript"] == lua and not report.lua_added
-    tts._resize_targets(save, repo, Names(), report, rules)
-    assert save["LuaScript"] == 'local resizeTargets = {\n    ["M"] = true,\n    ["Q"] = true,\n}\n'
-    assert report.lua_added == ["Q"] and not report.lua_removed
-    repo.tree["Auxiliary/Creatures/N.png"] = "bN"
-    repo.pngs = sorted(p for p in repo.tree if p.endswith(".png"))
-    tts._resize_targets(save, repo, Names(), report := tts._Report(), None)
-    assert report.lua_added == ["Name of N"] and not report.lua_removed and '["Q"]' in save["LuaScript"]
+    repo = SimpleNamespace(checkout=str(tmp_path))
+    for changes in (1, 0):
+        report = tts._Report()
+        tts._global_script(save, repo, report)
+        assert save == {"LuaScript": text, "XmlUI": ""} and len(report.script) == changes
+    tts._global_script(save, SimpleNamespace(checkout=str(tmp_path / "none")), tts._Report())
+    assert save["LuaScript"] == text
 
 
 # ========================
