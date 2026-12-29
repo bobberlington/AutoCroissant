@@ -1,7 +1,7 @@
 """
 The website editor's helpers (TTSCardMaker site/assets, in node): drafts of unsaved edits (drafts.js), the type palette
-(palette.js) loaded beside it, the text boxes' height (parts.js), the batch's lines (edit.js). Loads them from $AC_SITE_SRC (a TTSCardMaker checkout)
-or the clone.
+(palette.js) loaded beside it, the text boxes' height (parts.js), the batch's lines (edit.js), the rulebook's drafts and
+the ban list's close (rulebook-edit.js). Loads them from $AC_SITE_SRC (a TTSCardMaker checkout) or the clone.
 """
 import json
 from subprocess import run as run_process
@@ -97,3 +97,52 @@ process.stdout.write(JSON.stringify({ short: of(one)[0].short, plain: of({ set: 
     assert out["one"] == out["back"] == ["ability"] and out["shared"] == out["mixed"] == ["ability", "parts"]
     assert out["title"] == ["Text boxes: 1 changed"]
     assert out["reverted"] == [{"set": {}, "unset": []}] * 2
+
+
+# ---- rulebook-edit.js
+RULEBOOK = f"const RE = await import({json.dumps((ASSETS / 'rulebook-edit.js').as_uri())});"
+
+
+def test_a_rulebook_draft_knows_the_text_it_was_started_from(tmp_path):
+    """A draft older than the published chapter: said on reopening, asked before Publish undoes the change; one from
+    before drafts held their base too, unless it is the chapter's text. One on today's text: neither."""
+    out = node(tmp_path, RULEBOOK + r"""
+const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+const old = "# Stats\n- HP\n", now = "# Stats\n- HP\n- Sacrificed HP is not damage.\n- Four numbers are bars.\n", mine = "# Stats\n- HP\n- Mine.";
+const at = published => { const { draft, from } = RE.draftOf("stats", published); return [draft?.source ?? null, RE.movedNote(from, published), RE.undoAsk(from, published, draft?.source ?? published)]; };
+const m = { key: "stats", ch: { num: "07" }, num: "07", source: mine, base: old, from: old }, out = { none: at(old) };
+out.dropped = RE.keepDraft({ ...m, source: old }); out.kept = RE.keepDraft(m);
+out.today = at(old); out.moved = at(now); out.sent = at(mine + "\n");
+RE.keepDraft({ ...m, base: now, from: RE.draftOf("stats", now).from }); out.typedOn = at(now);
+RE.writeDraft("stats", { source: mine, num: "07" }); out.before = at(now); out.beforeSame = at(mine + "\n");
+process.stdout.write(JSON.stringify(out));
+""")
+    mine = "# Stats\n- HP\n- Mine."
+    asks = "since you started this draft. Replace it with yours? 2 of its lines would go."
+    moved = [mine, " The chapter changed since you started it: History shows how.", f"Someone published a change to this chapter {asks}"]
+    assert out["none"] == [None, "", ""] and out["dropped"] and not out["kept"]
+    assert out["today"] == out["sent"] == out["beforeSame"] == [mine, "", ""]
+    assert out["moved"] == out["typedOn"] == moved                   # typing on doesn't make it today's
+    assert out["before"] == [mine, " The chapter may have changed since you started it: History shows how.", f"This chapter may have changed {asks}"]
+
+
+def test_closing_the_ban_list_asks_once_typed_in(tmp_path):
+    """Esc and a click outside (app.js actions.close) go through the ban list editor's own question, as its close button."""
+    app = (ASSETS / "app.js").read_text(encoding="utf-8")
+    at = app.index('  "close": () => {')
+    out = node(tmp_path, RULEBOOK + r"""
+globalThis.document = { body: { style: {} } };
+let on = {}, asked = 0, yes = false; globalThis.confirm = () => { asked++; return yes; };
+const button = { dataset: { bans: "close" }, closest: () => button, click() { on.click({ target: button }); } };
+const box = { dataset: {}, addEventListener: (t, f) => { on[t] = f; } };
+const modal = { querySelector: s => (s === ".bans" ? box : s === "[data-bans=close]" ? button : s === '.bans[data-dirty="1"]' && box.dataset.dirty === "1" ? box : null) };
+const $ = (s, el) => el.querySelector(s), parseHash = () => ({ name: "rules" }), closeModal = () => { modal.hidden = true; };
+const actions = {
+""" + app[at:app.index("\n  },\n", at) + 5] + r"""};
+const go = typed => { RE.openBans({ banlist: { notes: [], groups: [] }, cards: () => [], modal, closeModal });
+  if (typed) on.input({ currentTarget: box, target: { value: "x", dataset: { f: "notes" } } });
+  asked = 0; actions.close(); return [asked, modal.hidden]; };
+const out = [go(false), go(true)]; yes = true; out.push(go(true));
+process.stdout.write(JSON.stringify(out));
+""")
+    assert out == [[0, True], [1, False], [1, True]]
