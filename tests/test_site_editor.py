@@ -1,7 +1,8 @@
 """
 The website editor's helpers (TTSCardMaker site/assets, in node): drafts of unsaved edits (drafts.js), the type palette
 (palette.js) loaded beside it, the text boxes' height (parts.js), the batch's lines (edit.js), the rulebook's drafts and
-the ban list's close (rulebook-edit.js). Loads them from $AC_SITE_SRC (a TTSCardMaker checkout) or the clone.
+the ban list's close (rulebook-edit.js), a batch changed elsewhere (edit.js, drafts.js). Loads them from $AC_SITE_SRC (a
+TTSCardMaker checkout) or the clone.
 """
 import json
 from subprocess import run as run_process
@@ -146,3 +147,43 @@ const out = [go(false), go(true)]; yes = true; out.push(go(true));
 process.stdout.write(JSON.stringify(out));
 """)
     assert out == [[0, True], [1, False], [1, True]]
+
+
+# ---- edit.js, drafts.js: the batch changed elsewhere
+def test_what_is_staged_while_a_publish_runs_stays(tmp_path):
+    """leftOver: an entry added or changed since the copy that was sent stays, a changed card with only its new fields;
+    what was sent goes, a reverted entry stays gone. A box edited again is compared with the box just published."""
+    out = node(tmp_path, """
+const op = (id, set, more = {}) => ({ id, key: id, name: id, set, unset: [], ...more }), box = text => ({ field: "ability", text });
+const none = { cards: {}, people: {}, admins: null, profiles: {}, decks: {}, deckNames: {}, terms: {} };
+const took = { ...none, cards: { acro: op("acro", { hp: 8, ability: "A", parts: { 417: box("A") } }, { author: "Ann", partsBase: { 417: null } }), gone: op("gone", { hp: 1 }), same: op("same", { hp: 2 }) },
+  admins: ["ann"], people: { git: "Ann" }, decks: { "ann/a": { private: true }, "ann/b": { private: true } }, deckNames: { "ann/a": "Hand A", "ann/b": "Hand B" }, terms: { Burn: { text: "x" }, Stun: { text: "y" } } };
+const now = structuredClone(took);
+now.cards.acro = op("acro", { hp: 8, def: 4, ability: "AB", parts: { 417: box("AB") } }, { author: "Ann", partsBase: { 417: null } });
+delete now.cards.gone; now.cards.added = op("added", { spd: 3 }); now.decks["ann/a"] = { private: true, v: 2 }; now.terms.Stun = null;
+const left = edit.leftOver(now, took);
+process.stdout.write(JSON.stringify({ left, admins: edit.leftOver({ ...took, admins: ["ann", "bob"] }, took), all: edit.leftOver(took, took), none }));
+""")
+    left, acro = out["left"], out["left"]["cards"]["acro"]
+    assert sorted(left["cards"]) == ["acro", "added"] and left["cards"]["added"]["set"] == {"spd": 3}
+    assert acro["set"] == {"def": 4, "ability": "AB", "parts": {"417": {"field": "ability", "text": "AB"}}} and "author" not in acro
+    assert acro["partsBase"] == {"417": {"field": "ability", "text": "A"}}
+    assert left["decks"] == {"ann/a": {"private": True, "v": 2}} and left["deckNames"] == {"ann/a": "Hand A"}
+    assert left["terms"] == {"Stun": None} and left["admins"] is None and left["people"] == {}
+    assert out["admins"] == {**out["none"], "admins": ["ann", "bob"]} and out["all"] == out["none"]
+
+
+def test_an_open_form_follows_the_batch_where_nothing_was_typed(tmp_path):
+    """following: the untouched fields the batch now shows otherwise; never a typed one, nor what would hide its text (a
+    box's Website only tick, the creatures table over a typed stat)."""
+    out = node(tmp_path, """
+const start = { hp: "5", def: "3", note: "", ability: "A", "part:1": "A", "part:2": "B", "site-ability": false, "site-hp": false, types: ["fire"], creatures: null, banned: false, "ban-reason": "" };
+const fresh = { ...start, hp: "8", def: "4", ability: "C", "part:1": "C", "site-ability": true, types: ["fire", "water"], banned: true, "ban-reason": "x", gone: "1" };
+const box = { "part:1": "ability", "part:2": "ability" }, rows = { ...fresh, creatures: [["8", "4", "", ""], ["1", "", "", ""]] };
+process.stdout.write(JSON.stringify({ untouched: drafts.following(start, start, fresh, box), same: drafts.following(start, start, start, box),
+  typed: drafts.following(start, { ...start, hp: "9", "part:2": "B!", "ban-reason": "mine" }, fresh, box), stat: Object.keys(drafts.following(start, { ...start, def: "9" }, rows, box)) }));
+""")
+    assert out["same"] == {}
+    assert out["untouched"] == {"hp": "8", "def": "4", "ability": "C", "part:1": "C", "site-ability": True, "types": ["fire", "water"], "banned": True, "ban-reason": "x"}
+    assert out["typed"] == {"def": "4", "ability": "C", "part:1": "C", "types": ["fire", "water"]}
+    assert not {"hp", "def", "creatures"} & set(out["stat"])
