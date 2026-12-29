@@ -439,6 +439,45 @@ def test_a_shrunk_ability_reaches_the_mock_up(bs):
     assert card["titleFits"] == {"422": [0.78, [[259, 26, 935, 107]]]}
 
 
+def test_types_in_the_printed_order(bs):
+    """typesRow: the types as the PSD's record has them drawn, in the card's spelling, where that isn't their own order;
+    none for another set (a types edit not baked yet), a record without header icons, or no record."""
+    def joined(stored, row, records=1):
+        header = {"types": {"row": [{"name": n, "core": [0, 0, 9, 9]} for n in row]} if isinstance(row, tuple) else row}
+        card = {"id": "a", "name": "A", "key": "A", "psd": "a.psd", "types": list(stored)}
+        bs.join_details([card], {"b1": {"path": "a.psd", "header": header}} if records else {}, {"a.psd": "b1"})
+        assert card["types"] == list(stored)      # the stored order stays
+        return card.get("typesRow")
+    three = ("undead", "fire", "offensive_minion")
+    assert joined(three, ("Offensive Minion", "undead", "fire")) == ["offensive_minion", "undead", "fire"]
+    assert joined(("panda", "ice", "panda"), ("panda", "panda", "ice")) == ["panda", "panda", "ice"]
+    for row in (three, three[:2], ("fire", "undead", "ice"), None, "error: ValueError: x"):
+        assert joined(three, row) is None, row
+    assert joined((), ("fire",)) is None and joined(three, three[::-1], records=0) is None
+
+
+def test_type_icons_drawn_in_the_printed_order(tmp_path):
+    """The card page, the table row, the grid tile and the Edit dialog's preview draw typesRow; `types` once an edit
+    changes the set (app.js's own markup, grid.js and live.js in node)."""
+    probe = tmp_path / "probe.mjs"
+    probe.write_text(r"""import { readFileSync } from "node:fs";
+const at = process.argv[2], G = await import(`${at}/grid.js`), L = await import(`${at}/live.js`), app = readFileSync(`${at}/app.js`, "utf8");
+const all = ["ice", "fire", "wind", "rock"], typesRow = ["rock", "ice", "wind", "fire"], icons = Object.fromEntries(all.map(n => [n, { file: `${n}.webp` }]));
+const markup = src => { const f = new Function("c", "G", "iconImg", `return \`${src}\``); return c => f(c, G, (...a) => G.iconImg(icons, ...a)); };
+const page = markup(app.split("\n").find(l => l.includes('<div class="ctypes">')));
+const row = markup(app.split("\n").find(l => l.includes('"tok", 18)')).split("</td>")[0]);
+const tile = c => G.tileHtml(c, {}, { icons, thumbs: {}, inDeck: () => false });
+const preview = c => L.previewHtml(c, new Set(), { iconFor: n => icons[n], kindLabel: {}, statBars: () => "" });
+const cards = [{ types: all, typesRow }, { types: all }, { types: ["fire", "ice"], typesRow }, {}].map(c => ({ id: "a", name: "A", type: "creature", ...c }));
+console.log(JSON.stringify(cards.map(c => [page, row, tile, preview].map(f => [...f(c).matchAll(/alt="(\w+)"/g)].map(m => m[1]).join(" ")))));
+""", encoding="utf-8")
+    done = subprocess.run(["node", str(probe), str(SITE_SRC / "site" / "assets")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    printed, stored = "rock ice wind fire", "ice fire wind rock"
+    assert json.loads(done.stdout) == [[printed, printed, "rock ice wind", printed], [stored, stored, "ice fire wind", stored],
+                                       ["fire ice"] * 4, [""] * 4]
+
+
 def test_web_fonts_say_which_typed_characters_they_lack(bs, tmp_path, monkeypatch):
     """data/fonts.json: a used font's missing typed characters and its .notdef (mockup.js draws them as the bake does),
     read once per blob and only for fonts the cards use."""
