@@ -6764,7 +6764,7 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
             rose, up = risen, lifted + up
         report = again or report
         if slides:                              # at the size it prints, its outline on the card
-            less = fitted * FIT_STEP >= FIT_MIN and outline_fit(psd, layer, extent, fonts, draw if fitted == 1 else
+            less = fitted * FIT_STEP >= FIT_MIN and outline_fit(psd, layer, extent, fonts, draw if scale >= 1 else
                                                                 lambda: layer.rasterize(fonts=fonts), check)
             if less:
                 report, fitted = less, fitted * FIT_STEP

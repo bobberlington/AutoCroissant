@@ -582,7 +582,7 @@ def test_a_one_line_ability_is_sized_and_placed_as_the_bake(tmp_path):
     """A status effect's line (point text) with words typed in, as psd_edit fit_below, ink_beyond, outline_fit and
     outline_on set it: at its size while it fits; smaller by 0.94 where it runs off the card or onto the art beside the
     old text, its baseline rising with its shift; one step more where only its outline is too wide; else across for the
-    outline. A letter is half its size wide; the card is 200 px, its art white right of x = 170 and left of 30."""
+    outline; an added line, past the card's bottom at every size, moved up until it ends where the old text did. A letter is half its size wide; the card is 200 px, its art white right of x = 170 and left of 30."""
     lib = tmp_path / "assets"
     lib.mkdir()
     for file in ASSETS.glob("*.js"):
@@ -600,21 +600,23 @@ const W = 200, H = 60, seen = [], canvas = (w, h, art) => { let T = [0, 0]; cons
 globalThis.document = { createElement: () => canvas(1, 1, null) };
 const m = await import(process.argv[2]);
 const measure = Object.assign((t, z) => [...t].length * z / 2, { label: null, track: 0, hx: 1, fb: 0, cap: z => [0.7 * z, 0] });
-const run = (old, text, { plain = false, x0 = 100 - old.length * 5, edge = 0 } = {}) => {
+const run = (old, text, { plain = false, x0 = 100 - old.length * 5, edge = 0, lead = 0 } = {}) => {
   const ctx = canvas(W, H, plain ? () => 0 : x => (x >= 170 || x < 30 ? 255 : 0)).getContext(), z = 20, glyphs = [...old].map((c, i) => [i, x0 + i * 10, x0 + i * 10, x0 + i * 10 + 10]).filter(g => old[g[0]].trim());
-  const x1 = x0 + old.length * 10, layer = { layer: "Text/Ability", id: 1, text: old, px: z, box: [x0, 36, x1, 50], stroke: [0, 0, 0, edge] };
+  const x1 = x0 + old.length * 10, layer = { layer: "Text/Ability", id: 1, text: old, px: z, box: [x0, 36, x1, 50], stroke: [0, 0, 0, edge], lead };
   const plate = { id: 1, text: old, lines: [[0, old.length, 50, x0, x1, 36, 50, 2]], glyphs, frame: null };
   const job = { role: "ability", text, old, area: { box: [0, 36, W, H] }, found: { box: [x0, 36, x1, 50], lines: [[x0, 36, x1, 50]], align: "center" }, size: z, colours: null, fam: "x", layer, fr: null, measure, icons: {}, one: null,
     colors: null, statuses: [], ink: null, kc: 1, fills: null, card: new Uint8ClampedArray(W * H * 4), geo: { c: plate, box: [0, 30, W, 56], fx: [] } };
   ctx.ink.length = 0; m.drawText(ctx, job, new Map(), W); const b = ctx.ink;
   return [+(b.at(-1)[4] / z).toFixed(3), Math.round(Math.min(...b.map(q => q[0]))), Math.round(Math.max(...b.map(q => q[2]))), Math.round(b.at(-1)[3])]; };
 process.stdout.write(JSON.stringify([run("aaaa aaaa", "aaaa bb aaaa", { plain: true }), run("aaaa aaaa", "aaaa bbbbbbbbbbbbb aaaa", { plain: true }), run("aaaa aaaa", "aaaa bbbbbb aaaa"),
-  run("aaaa aaaa", "aaaa bbbbbbbbb aaaa", { plain: true, edge: 8 }), run("aaaa aaaa", "aaaa bbb aaaa", { plain: true, x0: 25, edge: 8 })]));
+  run("aaaa aaaa", "aaaa bbbbbbbbb aaaa", { plain: true, edge: 8 }), run("aaaa aaaa", "aaaa bbb aaaa", { plain: true, x0: 25, edge: 8 }),
+  run("aaaa aaaa", "aaaa aaaa\\nbbbb", { plain: true, lead: 40 })]));
 """, encoding="utf-8")
     done = run_process(["node", str(script), (lib / "mockup.js").as_uri()], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == [          # [scale, the drawn ink's left, right, baseline]: at its size the typed word's alone
-        [1, 90, 110, 50], [0.831, 4, 196, 48], [0.884, 29, 171, 49], [0.94, 11, 189, 49], [1, 58, 88, 50]]
+        [1, 90, 110, 50], [0.831, 4, 196, 48], [0.884, 29, 171, 49], [0.94, 11, 189, 49], [1, 58, 88, 50],
+        [0.884, 60, 140, 50]]
 
 
 def test_a_growing_ability_measures_its_room_on_the_cards_lines(tmp_path):

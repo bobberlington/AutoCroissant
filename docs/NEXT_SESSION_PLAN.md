@@ -65,7 +65,7 @@ Closed 11-23 by cards s3: the phone title box (x0) and x25's Navigation API need
 - [ ] A Card sync run bakes at most 40 cards; a bigger batch takes several runs by itself (116 cards: three runs, 9 minutes).
 - [ ] The rulebook editor: closing a chapter during its publish is fixed but has no test of its own (the ban list's twin has).
 - [ ] The mock-up of a one-line Ability (`pointFit`) prints the bake's size on 681 of 703 test edits, one step (6%) off on the rest, where a pixel
-      or two decides. Poorly Drawn Cabbage's text has no size in its record and is drawn the old way.
+      or two decides; 184 of 203 with lines added or icons changed (77 before). Poorly Drawn Cabbage's text has no size in its record and is drawn the old way.
 - [ ] Words typed beside a coloured word: the mock-up is still off the bake on 1,031 of 62,800 measured edits (live before: 2,751). Most of the
       rest needs blank runs in the record (psd_details VERSION 16, every card read again).
 - [ ] The changelog's "new art" for a card redrawn in the push that also changes its data (actbake2-r6-0): no bar tells a redraw from a

@@ -119,6 +119,8 @@ RE.keepDraft({ ...m, base: now, from: RE.draftOf("stats", now).from }); out.type
 RE.writeDraft("stats", { source: mine, num: "07" }); out.before = at(now); out.beforeSame = at(mine + "\n");
 const done = (source, num) => { RE.writeDraft("stats", { source, num, base: old }); RE.draftDone("stats", mine + "\n", "07"); return at(mine + "\n"); };
 out.done = [done(mine, "7"), done(mine + " More.", "7"), done(mine, "8")];
+RE.writeDraft("new", { source: mine + " More.", num: "26", base: "" }); RE.draftDone("new", mine + "\n", "26", "mine");
+out.fresh = Object.entries(JSON.parse([...mem.values()][0])).filter(([k]) => k !== "stats").map(([k, d]) => [k, d.source, d.base]);
 process.stdout.write(JSON.stringify(out));
 """)
     mine = "# Stats\n- HP\n- Mine."
@@ -129,6 +131,7 @@ process.stdout.write(JSON.stringify(out));
     assert out["moved"] == out["typedOn"] == moved                   # typing on doesn't make it today's
     assert out["before"] == [mine, " The chapter may have changed since you started it: History shows how.", f"This chapter may have changed {asks}"]
     assert out["done"] == [[None, "", ""], [mine + " More.", "", ""], [mine, "", ""]]
+    assert out["fresh"] == [["mine", mine + " More.", mine + "\n"]]       # a new chapter's: under its own id
 
 
 def test_closing_the_ban_list_asks_once_typed_in(tmp_path):
