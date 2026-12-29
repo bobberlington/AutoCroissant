@@ -77,5 +77,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:                                     # `--help` pushed once (2026-12-28)
+        sys.exit(__doc__)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # so the lock is released
     sys.exit(main())

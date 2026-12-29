@@ -29,7 +29,7 @@ COPY = ("global_config.py", "tests/conftest.py", "commands/card_guards.py")   # 
 PARSER = ("commands/psd_parser.py", "commands/psd_analyzer.py")
 
 
-NAMED_TESTS = re.compile(r"(?<!--ignore=)\btests/test_\w+\.py")      # a pytest command that names its test files
+NAMED_TESTS = re.compile(r"(?<!--ignore[ =])(?<!--deselect[ =])\btests/test_\w+\.py")   # a pytest command that names its test files
 
 def git(*args, cwd, check=True, **env) -> str:
     """git's output, trailing newlines cut; a failure ends the script with git's own words."""

@@ -141,6 +141,20 @@ def test_the_gate_runs_the_nearest_tests_first(tmp_path):
     assert len(near("tests/conftest.py")) == 5
 
 
+def test_ship_with_an_argument_only_prints_its_help(tmp_path):
+    """`ship.py --help` pushed (2026-12-28): any argument now stops it before it looks at a repo."""
+    done = subprocess.run([sys.executable, REPO / "scripts/ship.py", "--help"], cwd=tmp_path, capture_output=True, text=True)
+    assert done.returncode == 1 and done.stderr.startswith("Push this worktree's commits") and not done.stdout
+
+
+@pytest.mark.parametrize("command, named", [
+    ("-m pytest -q -n 2 tests/test_psd_edit.py", True), ("-m pytest -n 3 -q tests", False),
+    ("-m pytest tests --ignore=tests/test_x.py", False), ("-m pytest tests --ignore tests/test_x.py", False),
+    ("-m pytest tests --deselect tests/test_x.py::test_a", False)])
+def test_the_gate_waits_for_whole_suites_only(command, named):
+    assert bool(gate.NAMED_TESTS.search(command)) is named
+
+
 def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):
     git = lambda *args, cwd=tmp_path / "work": gate.git("-c", "user.name=A", "-c", "user.email=a@x", *args, cwd=cwd)
     gate.git("init", "-q", "--bare", "-b", "main", "origin.git", cwd=tmp_path)
