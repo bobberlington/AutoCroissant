@@ -28,6 +28,8 @@ def refuse_unready(root: Path) -> dict:
     if not done.get("ok"):
         sys.exit("ship: the gate is red on this tree" if done else "ship: no gate receipt for this tree"
                  + ": python3 scripts/gate.py")
+    if gate.card_repo_id(Path(done["cards_path"])) != done["cards"]:
+        sys.exit(f"ship: {done['cards_path']} changed since the gate ran on it: run scripts/gate.py again")
     return done
 
 
@@ -52,8 +54,9 @@ def push(root: Path) -> int:
     if "branch refs/heads/main" not in first or git("status", "--porcelain", cwd=checkout):
         print(f"ship: {checkout} is not a clean main, left as it is")
     else:
-        git("merge", "-q", "--ff-only", head, cwd=checkout)
-        print(f"ship: {checkout} is at {head[:8]}")
+        git("merge", "-q", "--ff-only", head, cwd=checkout, check=False)
+        now = git("rev-parse", "HEAD", cwd=checkout)
+        print(f"ship: {checkout} is at {now[:8]}" + ("" if now == head else ", not moved: it has commits of its own"))
     return 0
 
 

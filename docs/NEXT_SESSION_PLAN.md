@@ -7,7 +7,7 @@ out: `RULED_OUT.md`. What happened: `Finished/session-<date>/README.md` (newest:
 
 ## Start
 
-`git pull --ff-only` in both checkouts (TTSCardMaker with `GIT_NO_LAZY_FETCH=1`), then take the first open item of the Order. Read a
+`git pull --ff-only` in both checkouts, then take the first open item of the Order. Read a
 topic file when its subject comes up, not before.
 
 ## Order

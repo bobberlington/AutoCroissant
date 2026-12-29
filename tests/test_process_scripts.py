@@ -90,6 +90,8 @@ def test_guard_refuses(repos, monkeypatch, command, says):
     "git -C cards push origin --delete work/x",
     "git -C bot push origin work/x",
     "(cd cards && ls); git push origin work/x",
+    f"git -C {TC} pull --ff-only", f"cd {TC} && git archive origin/data db | tar -x -C out",
+    "git push git@github.com:MichaelJSr/TTSCardMaker.git HEAD:refs/heads/data",
     "git clone --filter=blob:none --no-checkout git@github.com:MichaelJSr/TTSCardMaker.git TTSCardMaker",
     f"GIT_NO_LAZY_FETCH=1 git -C {TC} log -1",
     f"export GIT_NO_LAZY_FETCH=1; cd {TC} && git status | grep x",
@@ -155,9 +157,10 @@ def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):
         git("add", "-A")
         git("commit", "-q", "-m", message)
 
-    def green(ok=True):
+    def green(ok=True, cards=""):
         tree = git("rev-parse", "HEAD^{tree}")
-        (gate.receipts(tmp_path / "work") / f"{tree}.json").write_text(json.dumps({"ok": ok, "owed": ["a deploy"]}))
+        (gate.receipts(tmp_path / "work") / f"{tree}.json").write_text(json.dumps(
+            {"ok": ok, "owed": ["a deploy"], "cards_path": str(tmp_path / "main"), "cards": cards or gate.card_repo_id(tmp_path / "main")}))
 
     def refused(why):
         with pytest.raises(SystemExit, match=why):
@@ -175,6 +178,8 @@ def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):
     refused("no gate receipt")
     green(ok=False)
     refused("red")
+    green(cards="an older tree")
+    refused("changed since the gate")
     green()
     (tmp_path / "ac-push.lock").mkdir()
     refused("another push")
@@ -189,3 +194,8 @@ def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):
     green()
     assert ship.main() == 0 and tip() == git("rev-parse", "HEAD") == git("rev-parse", "HEAD", cwd=tmp_path / "main")
     assert capsys.readouterr().out.endswith("owes: a deploy\n") and not ship.LOCK.exists()
+
+    git("commit", "-q", "--allow-empty", "-m", "Not pushed", cwd=tmp_path / "main")   # the main checkout can't follow: said, still 0
+    commit("three")
+    green()
+    assert ship.main() == 0 and tip() == git("rev-parse", "HEAD") and "commits of its own" in capsys.readouterr().out

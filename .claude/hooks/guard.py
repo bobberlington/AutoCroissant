@@ -183,7 +183,7 @@ def push_reason(args: list, here):
         target = branch if target in ("HEAD", "@") else target
         if (force or spec[:1] == "+") and target in MAINS:
             return "Never force-push a main: fetch, rebase onto origin/main and push fast-forward (AutoCroissant: python3 scripts/ship.py)."
-        if source and target and target not in MAINS and "github.com" in url and "ttscardmaker" in url:
+        if source and target and target not in (*MAINS, "data") and "github.com" in url and "ttscardmaker" in url:   # data: a hand build
             return ("Every push to TTSCardMaker posts in Discord, so only main is pushed there: keep the branch local, or test an "
                     "Action with a dry dispatch on main.")
 
@@ -215,7 +215,8 @@ def git_reason(words: list, here, env: dict, bodies: list):
                     "--filter=blob:none --no-checkout git@github.com:MichaelJSr/TTSCardMaker.git.")
     if sub in ("commit", "commit-tree", "merge") and ATTRIBUTION.search(message_text(args, bodies)):
         return "No Claude or Co-Authored-By text in a commit message: write one short subject line without it."
-    if here and (os.path.realpath(here) + "/").startswith(TC_CLONE + "/") and env.get("GIT_NO_LAZY_FETCH") != "1":
+    if here and (os.path.realpath(here) + "/").startswith(TC_CLONE + "/") and env.get("GIT_NO_LAZY_FETCH") != "1" \
+            and sub not in ("fetch", "pull", "merge", "archive"):   # these fetch what they lack in one go
         return "The Desktop TTSCardMaker clone is blobless: put GIT_NO_LAZY_FETCH=1 before every git command there."
     if sub in ("show", "diff", "blame") and not {"--stat", "--name-only", "--name-status", "--quiet"} & set(args) and any(
             "site/logins" in a and a[:2] != ":!" and "exclude" not in a for a in args):

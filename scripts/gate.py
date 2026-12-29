@@ -288,7 +288,7 @@ def run_suite(root: Path, tree: str, cards: Path, cards_id: str, first: list) ->
     for test, _, why in reds:
         say(f"RED {test}\n    {why}")
     say("slowest: " + ", ".join(f"{t.removeprefix('tests/')} {s:.0f} s" for t, s, _ in sorted(results, key=lambda r: -r[1])[:10]))
-    return {"tree": tree, "cards": cards_id, "ok": not reds, "passed": sum(not r[2] for r in results),
+    return {"tree": tree, "cards": cards_id, "cards_path": str(cards), "ok": not reds, "passed": sum(not r[2] for r in results),
             "skipped": sum(r[2] == "skipped" for r in results), "reds": [r[0] for r in reds], "workers": count,
             "seconds": round(time.time() - started), "at": time.strftime("%Y-%m-%d %H:%M")}
 
