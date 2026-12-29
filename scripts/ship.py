@@ -14,7 +14,7 @@ import gate
 from gate import git
 
 LOCK = Path("~/Documents/Tools/wt/scratch/s1107/ac-push.lock").expanduser()   # one push at a time, every session
-ATTRIBUTION = re.compile(r"co-authored-by|claude", re.I)
+ATTRIBUTION = re.compile(r"co-authored-by|(?<!\.)claude(?!\.md|-)", re.I)   # as .claude/hooks/guard.py
 
 
 def refuse_unready(root: Path) -> dict:

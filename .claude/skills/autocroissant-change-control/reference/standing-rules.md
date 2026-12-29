@@ -21,8 +21,8 @@ word: the owner's working rules, one bullet a subject. Read the bullet for what 
 - **Load** (owner 11-22: "Always keep it low"): heavy work (tests, bakes, renders, builds, Chrome) under `nice -n 15`;
   while `pgrep -x RotMGExalt.real` finds the game, `taskpolicy -c utility nice -n 15`, never `taskpolicy -b` (it pins
   work to the E-cores the other sessions keep busy: a full suite took 2:05 h with false timeout reds; 29 tests 711 s
-  vs 22 s under utility). pytest `-n 3`, pools at most 2, at most 8 git processes, at most 2 workflows, one full AC
-  suite on the machine at a time (`~/Documents/Tools/wt/scratch/suite-wait.sh` first). Never a partial clone of the
+  vs 22 s under utility). Pools at most 2, at most 8 git processes, at most 2 workflows; the full suite only by
+  `scripts/gate.py` (one on the machine at a time, the workers by the load). Never a partial clone of the
   local card repo; no gc or repack of big clones while agents run; the git watchdog
   (`~/Documents/Tools/wt/scratch/git-watchdog.sh`) under Monitor in long unattended work. Disk: at least 100 GB
   available counting purgeable and 50 GB truly free (`scratch/s1110/tools/diskfree.sh`); delete bulky outputs.

@@ -34,9 +34,8 @@ Invariants:
 - Remove dead code you leave behind. Comments are a few words. At most a few focused tests, one per behaviour.
 
 Checks: `~/.venvs/ac-py314-fork/bin/python -m pytest -q tests/test_<area>.py` for what you touched. No full suite unless
-the brief asks; then wait with `~/Documents/Tools/wt/scratch/suite-wait.sh` first and run it under
-`taskpolicy -c utility nice -n 15` with `-n auto` (its 6 workers are the one exception to the 4-process limit). Never
-export `GIT_NO_LAZY_FETCH=1` for the suite.
+the brief asks; then `python3 scripts/gate.py [TTSCardMaker tree]` from your worktree (it waits its turn and picks the
+workers). Never export `GIT_NO_LAZY_FETCH=1` for the suite.
 
 Hard rules:
 

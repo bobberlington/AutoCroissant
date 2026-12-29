@@ -167,7 +167,7 @@ def test_ship_pushes_only_a_clean_green_tree(tmp_path, monkeypatch, capsys):
     start = tip()
     (tmp_path / "work" / "new").write_text("x")
     refused("uncommitted")
-    commit("new", "Change\n\nWritten by claude")
+    commit("new", "CLAUDE.md shorter\n\nWritten by claude")
     green()
     refused("says 'claude'")
     git("commit", "-q", "--amend", "-m", "Change")
