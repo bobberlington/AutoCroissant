@@ -76,7 +76,8 @@ bot ran the updater itself after `/update_stats`; this Action replaced that.
   by a term's full name (tts.json `w`), 'life steal', and by two or more words side by side, 'max hp'), the rulebook or its bag > Contents and search (Book.setPage, 0-based assumed; a status
   duration typed as cards print it, '2T1', '3T', finds the [X]T[Y] row when no page has it whole, and a duration's
   pages come first, 2026-11-21; a section title typed, 'item shop', lists the page with that heading right after the
-  chapters the words name, pages.json `h`, 2026-11-22). Data from the website's
+  chapters the words name, pages.json `h`, 2026-11-22; a terms-index name or spelling, 'lifesteal', shows its words first,
+  on its section's page, tts.json `spellings`, `sections`, 2026-12-28). Data from the website's
   `data/tts.json` and `TTS/Rulebook/pages.json` (its address from the rulebook PDF's own link in the running game, the PDF
   on the table before the Rulebooks bag's, so it is that PDF's page list; main without one), decoded and panels built once
   they are in. A download refused or failed (12-28): the host is told once what won't open and where to allow it

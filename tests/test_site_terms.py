@@ -15,7 +15,7 @@ SITE = SITE_SRC / "site"
 CHAPTERS = [{"id": "damage-types", "num": "21", "title": "Damage Types", "source":
              "# Damage Types\n\n## PIERCING\nIgnores **DEF**. (See: [DEF](#/rules/stats))\n\n## LIFE STEAL {.x}\nHeals.\n---\nAn example.\n## MOM'S RULE\nHers.\n::: row\n## IN A ROW\n::: small\nIts own.\n:::\n:::\nNot its own.\n"}]
 TERMS = {"Piercing": {"see": "damage-types/piercing"}, "Life steal": {"see": "damage-types/life-steal", "also": ["lifesteal"]},
-         "PF": {"text": "Primary field."}, "Multi-hit": {"text": "Hits [fire] often."}, "Mom": {"see": "damage-types/moms-rule"}, "Row": {"see": "damage-types/in-a-row"}}
+         "PF": {"text": "Primary field."}, "Multi-hit": {"text": "Hits [fire] often."}, "Mom": {"see": "damage-types/moms-rule", "also": ["Mom\u2019s"]}, "Row": {"see": "damage-types/in-a-row"}}
 TEXTS = ["Piercing, PIERCING and piercings; not piercinged", "life  steal, Life-steal, lifesteals. life\nsteal", "PF pf PFs 2PF, PF's", "multi hit multi-hits",
          "[piercing] (2CD) piercing; Piercing Arrow then piercing", "", "“PF” é PF", "MULTİ-HİT, p\u0131erc\u0131ng"]   # dotted and dotless i: no term, no crash
 
@@ -56,12 +56,13 @@ def test_terms_read_their_text_or_section(bs, tmp_path, monkeypatch):
 
 def test_site_and_tts_find_the_same_words(bs, tmp_path, monkeypatch):
     """terms.js and build_site find the same terms in a text; the site's hover and TTS's pieces leave a card's name, an
-    icon and a timing tag alone, and TTS's take each term once."""
+    icon and a timing tag alone, and TTS's take each term once. TTS's rulebook search takes the spellings the site's does."""
     terms = read(bs, tmp_path, monkeypatch, TERMS)
     cards = [{"id": "a", "name": "Piercing Arrow", "key": "Piercing_Arrow", "type": "item"}]
     js = node(tmp_path, f"""const t = {json.dumps(terms)}, at = (s, i) => [...s.slice(0, i)].length, ix = terms.termIndex(t);
 return [{json.dumps(TEXTS)}.map(s => terms.termSpans(s, ix).map(([a, b, n]) => [at(s, a), at(s, b), n])),
-  text.makeRenderer({{ cards: {json.dumps(cards)}, icons: {{}}, terms: t }}).render({json.dumps(TEXTS[4])})];""", "terms", "text")
+  text.makeRenderer({{ cards: {json.dumps(cards)}, icons: {{}}, terms: t }}).render({json.dumps(TEXTS[4])}),
+  [...ix.of.keys()].map(k => [k.replace("\u2019", "'"), terms.termNamed(k, t)])];""", "terms", "text")
     index = bs.term_index(terms)
     assert js[0] == [[list(s) for s in bs.term_spans(t, index)] for t in TEXTS]
     assert [len(x) for x in js[0]] == [3, 3, 2, 2, 4, 0, 2, 0]
@@ -72,7 +73,9 @@ return [{json.dumps(TEXTS)}.map(s => terms.termSpans(s, ix).map(([a, b, n]) => [
     assert bs.tts_terms("offensive piercing, piercing", index, {}, links, typed) == [["piercing", "Piercing", 2]]
     out = bs.tts_details([{"name": "A", "png": "A.png", "type": "item", "ability": "multi-hit"}, {"name": "B", "png": "B.png", "type": "item", "ability": "x"}],
                          [], {"fire": {}}, {}, None, terms)
-    assert out["terms"] == {"Multi-hit": "Hits fire often."} and out["cards"]["A.png"]["w"] == [["multi-hit", "Multi-hit"]] and "w" not in out["cards"]["B.png"]
+    assert out["terms"] == {**{n: t["x"] for n, t in terms.items()}, "Multi-hit": "Hits fire often."} and out["cards"]["A.png"]["w"] == [["multi-hit", "Multi-hit"]] and "w" not in out["cards"]["B.png"]
+    assert out["spellings"] == dict(js[2]) and out["sections"] == {"Life steal": ["damage-types", "life steal"], "Mom": ["damage-types", "moms rule"],
+                                                                   "Piercing": ["damage-types", "piercing"], "Row": ["damage-types", "in a row"]}
 
 
 def test_a_typed_term_is_the_same_on_the_site_and_in_the_bot(tmp_path):
