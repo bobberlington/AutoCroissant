@@ -53,9 +53,11 @@ bot ran the updater itself after `/update_stats`; this Action replaced that.
   `concurrency: tts-save` (no cancel), `timeout-minutes: 20`. The `.bak.json`, `.report.md` and `.message.txt` the
   updater writes beside the save stay on the runner (and are git-ignored).
 - **The save's Lua** (since 2026-10-30 the source is `TTS/Global.lua` (`Global.xml` deleted 2026-11-12); tts_save writes
-  it into the save on every update; never edit the save's script by hand): `TEAMS` puts Red, Orange and Green on Hearts and Blue,
-  Purple and Pink on Clubs; the large cards in `resizeTargets` go to scale 3,1,3 after they leave a container (the
-  updater rewrites that table: one `["Nickname"] = true,` row per line, `}` at column 0). `shareHands()` hands a side's
+  it into the save byte for byte (2026-12-28: Tabletop Simulator 2.0 asks each host again about a script that changed, so
+  nothing per save goes into it: no `resizeTargets` rows, no pinned pages.json link; a commit of Global.lua still asks
+  each host once: land such changes together); never edit the save's script by hand): `TEAMS` puts Red, Orange and Green on Hearts and Blue,
+  Purple and Pink on Clubs; a card whose picture is under `Creatures/` or `Auxiliary/Creatures/` goes to scale 3,1,3 after
+  it leaves a container at another size (the 8 creatures in the Minions decks; every other creature is at 3 already). `shareHands()` hands a side's
   zones to its seated players (`zone.setValue`: own seat if taken, else the first seated teammate; homes kept in
   `onSave` state); TTS teams share only visibility, which is why c9873ddf's (10-22) dropped zone claiming lost hands.
   Right-click menus: a card > Card details (up to 3 panels per player, Rules buttons for the chapters its text names (build_site
@@ -74,20 +76,30 @@ bot ran the updater itself after `/update_stats`; this Action replaced that.
   duration typed as cards print it, '2T1', '3T', finds the [X]T[Y] row when no page has it whole, and a duration's
   pages come first, 2026-11-21; a section title typed, 'item shop', lists the page with that heading right after the
   chapters the words name, pages.json `h`, 2026-11-22). Data from the website's
-  `data/tts.json` and `TTS/Rulebook/pages.json`, decoded and panels built on a player's first use. Turn markers cycle
+  `data/tts.json` and `TTS/Rulebook/pages.json` (its address from the rulebook PDF's own link in the running game, the PDF
+  on the table before the Rulebooks bag's, so it is that PDF's page list; main without one), decoded and panels built once
+  they are in. A download refused or failed (12-28): the host is told once what won't open and where to allow it
+  (Settings > Mod Permissions), and a click that needs it says why nothing opens; how 2.0 answers a refused
+  `WebRequest` is undocumented: an error or a throw tells the host, no answer at all only the click. Turn markers cycle
   from one `onObjectRotate`. No Lua patterns over long text (MoonSharp "pattern too complex"). Nothing has run in TTS
   itself yet; `TTS/checks/lua_mock.py` tests it (since 10-30).
 - **Checks:** `TTS/checks/` (its README: what each checks, interpreters, variables). `run_all.py` runs all 13 on the
   save, 4 at a time, in about 30-35 s (card_sync_steps.py in three parts, the slow checks started first; TC b9111bf5,
-  2026-11-22): structure, drift against befdf769 (`drift.py` BASELINE, moved by each deliberate hand edit; it reads Global.lua at
+  2026-11-22): structure, drift against 954a31fc (`drift.py` BASELINE, moved by each deliberate hand edit; it reads Global.lua at
   `TTS_REF`, default the save's own commit (an older checkout or a work branch's merge-base; with the contents checks, the website's
   cards renamed back), else origin/main, so a local script change fails it until pushed: `TTS_REF=HEAD`), deck contents,
-  backs, rules, the Lua (lupa mock of the TTS API on the save's objects: teams, shared hand zones, card details, rulebook and finder panels, markers, no Lua patterns; `lua_mock.py <save> <file.lua>` tries a Global.lua change before it reaches the save), link pins and HTTP, the updater run as the Action runs it, and the daily gate against real history (names hashed from the bot's stats.pkl at
+  backs, rules, the Lua (lupa mock of the TTS API on the save's objects: teams, shared hand zones, card details, rulebook and finder panels, markers, no Lua patterns; `lua_mock.py <save> <file.lua>` tries another script), link pins and HTTP, the updater run as the Action runs it, and the daily gate against real history (names hashed from the bot's stats.pkl at
   3888392 and 39da9ed). Drift fails on any change to an existing card's Description, GMNotes, Memo, Tags or scripts and
-  on the global Lua outside resizeTargets. Any Python with `requests` and `Pillow`; the
+  on a global script that isn't Global.lua byte for byte. Any Python with `requests` and `Pillow`; the
   Lua checks need `lupa`. The names check (`updater_idempotent`) follows the live website, so between a data commit and the next run it
   fails (24 of 24 at c6b1e144, 2026-11-01; `contents_names`, `scripts_global_refs`, `scripts_state_xml` and
   `lua_resize_roundtrip` deleted 2026-11-12, lean tests).
   `AUTOCROISSANT` (an AutoCroissant checkout) unset: AutoCroissant main, the updater Card sync runs (a depth-1 clone
   beside `TTS_HISTORY`, fetched each run; since 2026-11-18, not the Desktop clone's working tree).
-
+- **Table layout** (hand edits of the save, each moving drift's BASELINE; bytes of the values only): a rectangle
+  Custom_Tile is 2 x 2 units at scale 1, its width times the picture's aspect only with `CustomTile.Stretch` true; a
+  picture's top faces -z at rotY 0, +x at 270. Redraw the rulebook's map after one (`TTS/table_map.py`). 2026-12-28: both
+  graveyards at x 83.64, rotY 270, 2.8 clear of the Auxiliary Items mats.
+- **Tabletop Simulator 2.0** (December 2026; v14.2.2 stays on Steam's `legacy` branch): never commit a save written by 2.0,
+  legacy may not open it. The table's two asset bundles are Unity 5.6.2f1 with Unity's built-in Standard shader, none of
+  their own.
