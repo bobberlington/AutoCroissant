@@ -180,8 +180,9 @@ REAL = json.loads((Path(__file__).resolve().parent / "fixtures" / "palette_texts
 def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monkeypatch):
     """Words typed after a line's "+4 DEF" take the line's own colour whichever run the space is in (in the plain one,
     Stalwart Shell's "and +1 ATK" printed in the blue); inside the coloured words theirs; in a line with no colour of its
-    own, the space plain, the word's, a space with a run of its own the body's (Shield of the Guilty); letters typed onto
-    a word its colour. The mock-up as the bake, from the runs the card data has (a blank run joins the one before)."""
+    own, the space plain, the word's, a space with a run of its own the body's (Shield of the Guilty), after a badge too
+    (Rasta Beast); letters typed onto a word its colour. The mock-up as the bake, from the runs the card data has (a blank
+    run joins the one before), the main ink left to the card's fill."""
     white, blue, red, grey, body = "#ffffff", "#2443ff", "#ff0000", "#868686", "#f59000"
     plain = [("each time ", white), ("+4 DEF", blue), (" until after 3 slots", white)]
     cases = [(plain, "DEF ", "and SPD ", [white] * 2),
@@ -192,7 +193,10 @@ def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monk
              ([("+1 DEF", blue), (" ", grey), ("+1.5 ATK", red), ("\n", body), ("it takes more damage", body)],
               "DEF ", "and SPD ", [body] * 2),
              (plain, "DEF", "s", [blue]), (plain, "+4", ".5", [blue]), (plain, "DEF", ",", [white]),
-             ([("each time ", white), ("+4 DEF ", blue), ("until after 3 slots", white)], "DEF", "s", [blue])]
+             ([("each time ", white), ("+4 DEF ", blue), ("until after 3 slots", white)], "DEF", "s", [blue]),
+             ([("(BOGT) ", grey), ("+4 DEF", blue), (" until ", grey), ("(ENDGT)", grey), (".", grey),
+               ("\n", body), ("it takes more damage from every attack", body)],
+              "(ENDGT)", " and SPD", [body] * 2)]
     rgb = lambda c: tuple(int(c[k:k + 2], 16) / 255 for k in (1, 3, 5))
     jobs, bake = [], []
     for pieces, after, words, _ in cases:
@@ -200,8 +204,9 @@ def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monk
         now, at = old.replace(after, after + words, 1), old.index(after) + len(after)
         where = [at + m.start() for m in re.finditer(r"\S+", words)]
         per = [(rgb(c), run) for run, (text, c) in enumerate(pieces) for _ in text]
-        monkeypatch.setattr(pe, "_char_styles", lambda layer, per=per: (
-            [fill for fill, _ in per], [False] * len(per), [{}] * len(per), [run for _, run in per]))
+        badge = {k for s, e in pe.icon_text(old.replace("\n", "\r"), None) for k in range(s, e)}
+        monkeypatch.setattr(pe, "_char_styles", lambda layer, per=per, badge=badge: (
+            [fill for fill, _ in per], [k in badge for k in range(len(per))], [{}] * len(per), [run for _, run in per]))
         monkeypatch.setattr(pe, "body_fill", lambda layer, chart: rgb(body if body in dict(map(reversed, pieces)) else white))
         text, typed = old.replace("\n", "\r"), now.replace("\n", "\r")
         styles = pe.edit_styles(SimpleNamespace(text=text), pe.edit_parts(text, typed, *pe._edit_range(text, typed, True)),
@@ -216,7 +221,8 @@ def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monk
     script.write_text(f"""const M = await import({json.dumps((ASSETS / 'mockup.js').as_uri())});
 process.stdout.write(JSON.stringify({json.dumps(jobs)}.map(({{ old, now, where, t }}) => {{
   const ink = M.baseInk({{}}, "ability", now, old, null, null, M.layerInk({{ text: [t] }}, t, old));
-  return where.map(k => ink.find(r => r.start <= k && k < r.end)?.color); }})));
+  const main = "#" + M.mainInk({{ text: [t] }}, t).map(v => v.toString(16).padStart(2, "0")).join("");
+  return where.map(k => ink?.find(r => r.start <= k && k < r.end)?.color ?? main); }})));
 """, encoding="utf-8")
     done = run_process(["node", str(script)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
