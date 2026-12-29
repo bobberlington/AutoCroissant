@@ -19,5 +19,6 @@ Each was built and turned down by a skeptic; the gain was real in all of them, s
   (live 2,751), worse than live on 0.
 - **fin-2** (cards2-r7-0): **kept** as built; "Did you mean" stays on every phrase that had it.
 - **fin-3** (actbake2-r5-0): **bake half kept** (1,568 edits: outline cut on 179 -> 120, none newly cut or resized; Burning, Blazing, Cursed Inferno byte-identical).
-  The mock-up half drew Empty and Disarmed about 35 px off the bake; it waits in the plan with the trial that fixes most of it.
+  The mock-up half drew Empty and Disarmed about 35 px off the bake. Rebuilt the same morning (`pointFit`) after the owner asked: measured in a real
+  browser on the cards' own art, the mock-up lacked the bake's rule for text on the art beside it; now the bake's size on 681 of 703 edits (494 before).
 - **actbake2-r6-0**: no second try; the share of moved pixels can't tell a redraw from a re-export (49 of 586 maker edits pass the bar, about 30 look alike).

@@ -16,7 +16,7 @@ From AC 30b9adbd, TC 792aaf85, jetson 4660bb34. The owner's list: 1 the plan, 2 
 | Research rounds 1 to 4 (15 kept) | AC b9996efb, TC 812b49cb (22:06), jetson b9996efb | gate 1282; review 0 blockers, 4 minors fixed first. First Card sync on the new workflow: 94 s; Steam 144 s after the save (before: over 11 min) |
 | Five rules, Dead Tainted Lazarus a minion card, Steady Body, 4 card fixes | AC 53c53f12, TC e71684e3 (22:30) | gate 1282; review 0 blockers; save, guards (links), bake landed in that order in 82 s |
 | Research rounds 5 to 8 (14 kept), 11 rules, 3 terms (50) | AC 11645cf1, TC 779d5655 (01:14), jetson 11645cf1 | gate 1298; review 0 blockers |
-| The four second tries (`rejected.md`), three editor fixes, the PSD library cards-20261229 | the push this report is in | whole suite and one review before it |
+| The four second tries (`rejected.md`), three editor fixes, the PSD library cards-20261229; text outlines whole on the bake, the mock-up and 11 cards | the push this report is in | whole suite and one review before it |
 
 - **Process (2).** Measured first: the last session's context went from 22k to 188k tokens in 8 turns and passed 700k; every turn re-reads it. So: the plan 36 KB
   -> 10 KB (open work only), its rules to change-control's `standing-rules.md`, the noes to `docs/RULED_OUT.md`; `CLAUDE.md`; eight skills split (SKILL.md

@@ -41,3 +41,10 @@ A creature swapped in as its slot's turn starts takes that turn. Defense mode do
 Damage stops at 0; combo damage from at least 2x and 3x SPD; unspent SP are lost; unused actions are lost unless a card stores them (The Bank).
 The seven second forms can't be in the starting hand. Terms to add: Negative effect, Resummon, Dead creature (NOT Kill).
 Next session starts with more small improvements; the simulator and the card creator stay parked.
+
+## Text outlines (12-29, morning)
+
+- Paralyzed, Chilled and Grubsong, whose outline last night's text edits cut: baked again, moved 2 to 6 px.
+- The 12 older cards cut by 1 to 6 px: "Move the 9 that fit". 8 moved; Erasure's new text already fits. Too wide for a move, left: Monkey D. Letion, King Harkinian, Tyler.
+- Letters that fit with an outline that doesn't: set 6% smaller, until the whole outline shows.
+- The Mock-up says nothing about a close call.
