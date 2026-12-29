@@ -22,9 +22,10 @@ Description, GMNotes, Memo, Tags and scripts are the team's: never changed (role
 2026-10-22); new cards start with them empty.
 
 - **The Steam Workshop item** (2202286126, "THE Card Game", the owner's account; since 2026-11-26): TTSCardMaker's
-  Workshop workflow (`.github/workflows/workshop.yml`) uploads main's save after every Card sync run (workflow_run, a
-  10-minute wait, a newer run cancels a waiting one), as the BSON TTS itself uploads (`.github/scripts/workshop.py`)
-  through TTS's own legacy update over Steam's CM network (`.github/workshop/steam.mjs`, node-steam-user; never
+  Workshop workflow (`.github/workflows/workshop.yml`) uploads main's save after every Card sync run (workflow_run; a
+  minute's wait, then until no Card sync or Card guards run on main is unfinished, 10 minutes at most; a newer run
+  cancels a waiting one), as the BSON TTS itself uploads (`.github/scripts/workshop.py`) through TTS's own legacy
+  update over Steam's CM network (`.github/workshop/steam.mjs`, node-steam-user; never
   steamcmd `workshop_build_item`: it converts the item to a folder item TTS can't load). Main's save always wins (hand
   uploads from TTS are replaced; the item is re-checked at least daily). The change note lists the card changelog's
   player-facing events. By hand: Run workflow, mode `upload` (forces), `check` (read-only login), `build` (artifact).
