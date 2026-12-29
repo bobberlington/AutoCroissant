@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 
 from conftest import CLONE, SITE_SRC
 
-BUILD = CLONE / "MDW" / "Fonts" / "stoogedings-src" / "build_stoogedings.py"
+BUILD = next(p for p in (root / "MDW" / "Fonts" / "stoogedings-src" / "build_stoogedings.py" for root in (SITE_SRC, CLONE)) if p.is_file())   # the tree under test's, else the clone's
 FONT = CLONE / "MDW" / "Fonts" / "stoogedings.ttf"
 TEXT_JS = SITE_SRC / "site" / "assets" / "text.js"
 
@@ -102,7 +102,7 @@ DEEP_BY_SHARE = [(12, -13), (12, -25), (12, -30), (9, -10)]   # past 8 segments 
 
 @pytest.fixture(scope="module")
 def build():
-    """The clone's build_stoogedings, cv2 stubbed (only its icon tracing needs it)."""
+    """build_stoogedings, cv2 stubbed (only its icon tracing needs it)."""
     import importlib.util
     import sys
     from types import ModuleType
