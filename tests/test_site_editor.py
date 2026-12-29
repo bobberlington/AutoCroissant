@@ -1,6 +1,6 @@
 """
 The website editor's helpers (TTSCardMaker site/assets, in node): drafts of unsaved edits (drafts.js), the type palette
-(palette.js) loaded beside it, the text boxes' height (parts.js). Loads them from $AC_SITE_SRC (a TTSCardMaker checkout)
+(palette.js) loaded beside it, the text boxes' height (parts.js), the batch's lines (edit.js). Loads them from $AC_SITE_SRC (a TTSCardMaker checkout)
 or the clone.
 """
 import json
@@ -9,11 +9,11 @@ from subprocess import run as run_process
 from conftest import SITE_SRC
 
 ASSETS = SITE_SRC / "site" / "assets"
-MODULES = ("drafts", "palette", "parts")
+MODULES = ("drafts", "palette", "parts", "edit")
 
 
 def node(tmp_path, body: str):
-    """Run body with the modules imported (drafts, palette, parts); its stdout as JSON."""
+    """Run body with the modules imported (MODULES); its stdout as JSON."""
     imports = "\n".join(f"const {m} = await import({json.dumps((ASSETS / f'{m}.js').as_uri())});" for m in MODULES)
     script = tmp_path / "probe.mjs"
     script.write_text(f"{imports}\n{body}\n", encoding="utf-8")
@@ -72,3 +72,28 @@ process.stdout.write(JSON.stringify(out));
 """)
     assert out == {"opened": "102px", "grown": "162px", "narrower": "200px", "shrunk": "42px", "cap": "200px", "hidden": "200px",
                    "shown": "162px", "page": 300, "moved": 6, "dragged": ["150px", "150px", "200px", "150px"]}
+
+
+# ---- edit.js
+def test_an_ability_edit_is_one_line_showing_what_changed(tmp_path):
+    """describeItems: a change past the clip is still in the batch bar's line, on both sides; a box counts under its
+    field's line, and the revert of that line takes the box. "Text boxes" stays for a box no other line says (a title's
+    line break moved) and for a PSD with several pictures."""
+    out = node(tmp_path, """
+const b = { name: "Fire Totem", ability: "(1GCD) Increase a friendly creature's ATK by 1.\\nOverkill damage carries over to the next friendly Totem." };
+const ability = b.ability.replace("the next", "another"), box = { field: "ability", text: ability }, title = { field: "name", text: "Fire\\nTotem" };
+const of = (op, o) => edit.describeItems({ unset: [], ...op }, b, o), names = (op, o) => of(op, o).map(x => x.item);
+const one = { set: { ability, parts: { 7: box } } }, back = { set: {}, unset: ["part:7", "ability"], partsBase: { 7: box } };
+const reverted = op => { const { set, unset } = edit.withoutItem({ unset: [], ...op }, "ability", b.name); return { set, unset }; };
+process.stdout.write(JSON.stringify({ short: of(one)[0].short, plain: of({ set: { ability: "Burns." } })[0].short, sides: [of(one)[0].sides],
+  end: edit.describeItems({ set: { ability: "Heal 3 HP. Inflict 2T2 Regen and 2T1 Stuffed twice." }, unset: [] }, { ability: "Heal 3 HP. Inflict 2T2 Regen and 2T1 Stuffed." })[0].short, both: [b.ability, ability],
+  one: names(one), back: names(back), shared: names(one, { shared: true }), title: of({ set: { parts: { 3: title } } }).map(x => x.text),
+  mixed: names({ set: { ability, parts: { 3: title, 7: box } } }), reverted: [one, back].map(reverted) }));
+""")
+    assert out["short"] == "Ability …carries over to the next friendly Totem. → …carries over to another friendly Totem."
+    assert out["end"] == "Ability …and 2T1 Stuffed. → …and 2T1 Stuffed twice."
+    assert out["plain"] == "Ability (1GCD) Increase a friendly creature's ATK by… → Burns."
+    assert out["sides"] == [out["both"]]
+    assert out["one"] == out["back"] == ["ability"] and out["shared"] == out["mixed"] == ["ability", "parts"]
+    assert out["title"] == ["Text boxes: 1 changed"]
+    assert out["reverted"] == [{"set": {}, "unset": []}] * 2
