@@ -101,7 +101,7 @@ Toy Chica + Chef Saltbaker (11); "field item" is now "field card" in the chapter
 04 costs can't take you below 0, stealing can; opposing slot = same lane, other side. 05 a stolen shop item is restocked. 07 four numbers are bars, comparing stats
 compares bars, paid or stolen HP isn't damage, a DEF marker is 0.5, a stat change with no end lasts until defeated or revived. 08 a "turn" on a card is its creature's
 (field card: global); SP set to 7 before (BOGT); hand creatures keep everything; "can't swap out" can't be forced. 09 a summoned creature gets its action;
-controlling a turn; reacting in phase 3. 10 0 ATK can attack; on-hit effect defined; hitting everything misses the untargetable; intercept only what is aimed at
+controlling a turn; reacting in phase 3. 10 0 ATK can attack; on-hit effect defined; "cannot be targeted" = can't be declared as a target, but what hits everything still hits it; intercept only what is aimed at
 your team. 11 (OFS)/(BOGT) once; until (ENDT) = the affected creature's own turn; copied = stolen; a Life Shroom revives the current form. 12 only damage waits for
 the end of a chain. 13 known item, multi-use items cost SP each use. 14 negative effect; an active item protects only if it says so. 15 resummon. 16 friendly, "on
 the field", both sides unless "enemies". 17 kill = defeat; dead = in either graveyard; changing form keeps everything. 18, 22 field cards: global turns, negation
