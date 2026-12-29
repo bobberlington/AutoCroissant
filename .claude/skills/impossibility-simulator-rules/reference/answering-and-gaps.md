@@ -106,7 +106,7 @@ your team. 11 (OFS)/(BOGT) once; until (ENDT) = the affected creature's own turn
 the end of a chain. 13 known item, multi-use items cost SP each use. 14 negative effect; an active item protects only if it says so. 15 resummon. 16 friendly, "on
 the field", both sides unless "enemies". 17 kill = defeat; dead = in either graveyard; changing form keeps everything. 18, 22 field cards: global turns, negation
 before (BOGT), a replaced one to its owner's hand. 19 cleanse = all stacks, new immunity cleanses, Frozen by upgrade 1 turn. 20 machines eat at half, girl = when
-defeated. 21 true damage beats immunity, lifesteal without overkill. 22 negated items go back where they were before being played; "cannot be negated" still falls to
+defeated. 21 true damage beats immunity, lifesteal without overkill. 22 negated items go back where they were before being played (a fragile equip in effect stays on the creature without its effects); "cannot be negated" still falls to
 true negation; only the damage negated = the rest happens.
 
 Tensions left in the text:
