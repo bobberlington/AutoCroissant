@@ -72,7 +72,8 @@ bot ran the updater itself after `/update_stats`; this Action replaced that.
   Find a card (the typed name first, then names that start with it, then names that start with its first word, then
   cards where every typed word starts one of theirs: 'buff' lists the buffs before the cards with 'debuff', TC
   9ed180bf, 2026-11-21; a word no name, kind, type, tag or series holds: the cards whose ability holds it, never across
-  a line break, TC f8db7df7, 2026-11-22), the rulebook or its bag > Contents and search (Book.setPage, 0-based assumed; a status
+  a line break, TC f8db7df7, 2026-11-22; since 2026-12-28 also after the cards that hold it only inside a longer word, 'pf',
+  by a term's full name (tts.json `w`), 'life steal', and by two or more words side by side, 'max hp'), the rulebook or its bag > Contents and search (Book.setPage, 0-based assumed; a status
   duration typed as cards print it, '2T1', '3T', finds the [X]T[Y] row when no page has it whole, and a duration's
   pages come first, 2026-11-21; a section title typed, 'item shop', lists the page with that heading right after the
   chapters the words name, pages.json `h`, 2026-11-22). Data from the website's
