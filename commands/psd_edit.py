@@ -11101,16 +11101,35 @@ def icc_vote(psd: PSDImage, png: Image.Image) -> Optional[tuple]:
         png: Its official PNG
 
     Returns:
-        (vote, moved pixels); without a stored preview the render record's (use_record), else None; None without a
-        foreign profile, or when the preview is not RGB(A) of the PNG's size
+        (vote, moved pixels); without a stored preview the render record's (use_record; a raw one as _confirmed), else
+        None; None without a foreign profile, or when the preview is not RGB(A) of the PNG's size
     """
     profile = foreign_profile(psd)
     if profile is None:
         return None
     if not psd.has_preview():
         vote = _LOOKS.get(psd, {}).get("icc")
-        return tuple(vote) if vote else None
+        return _confirmed(psd, png, tuple(vote), profile) if vote else None
     return _vote(preview_image(psd), png, profile)
+
+
+_CONFIRMED: "WeakKeyDictionary" = WeakKeyDictionary()   # an open PSD -> (its last PNG, that one's vote)
+
+
+def _confirmed(psd: PSDImage, png: Image.Image, vote: tuple, profile: bytes) -> tuple:
+    """A recorded vote; one that says raw is taken again over the fork's render, once per open PSD and PNG: its maker may
+    export the PNG converted since (PoD01Red_Bloon, Paint_Warrior). The recorded one for a PNG of another size."""
+    if vote[0] < ICC_RAW_VOTE:
+        return vote
+    kept = _CONFIRMED.get(psd)
+    if kept is None or kept[0] is not png:
+        kept = _CONFIRMED[psd] = png, _render_vote(psd, png, profile) or vote
+    return kept[1]
+
+
+def _render_vote(psd: PSDImage, png: Image.Image, profile: bytes) -> Optional[tuple]:
+    """icc_vote's count over the fork's render of the card in the stored preview's place."""
+    return _vote(psd.composite(ignore_preview=True, apply_icc=False, **look_kwargs(psd)), png, profile)
 
 
 def _vote(preview: Optional[Image.Image], png: Image.Image, profile: bytes) -> Optional[tuple]:
@@ -11148,8 +11167,7 @@ def export_icc(psd: PSDImage, png: Image.Image) -> bool:
     vote = icc_vote(psd, png)
     profile = foreign_profile(psd)
     if vote is None and profile is not None and not psd.has_preview():
-        drawn = psd.composite(ignore_preview=True, apply_icc=False, **look_kwargs(psd))
-        vote = _vote(drawn, png, profile)
+        vote = _render_vote(psd, png, profile)
     return vote is None or vote[1] < ICC_MIN_PX or vote[0] < ICC_RAW_VOTE
 
 

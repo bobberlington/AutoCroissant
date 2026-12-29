@@ -1512,6 +1512,22 @@ def test_export_icc_follows_the_png(clone, tmp_path):
     assert pe.export_icc(plain, Image.new("RGB", (4, 4)))
 
 
+def test_a_recorded_raw_vote_follows_the_png(clone, tmp_path, monkeypatch):
+    """With no stored image a recorded raw vote is taken again against the PNG, once a PNG: one its maker exported
+    converted since is drawn converted (PoD01Red_Bloon, Paint_Warrior, 2026-12-28). A recorded converted vote stands."""
+    psd_path, png_path = _pre_sweep(clone, RED_BLOON, tmp_path)
+    psd, raw_png = PSDImage.open(psd_path), Image.open(png_path).convert("RGB")
+    converted = psd.composite(ignore_preview=True, apply_icc=True).convert("RGB")
+    facts, drawn, render = pe.look_facts(psd, raw_png), [], pe._render_vote
+    monkeypatch.setattr(pe, "_render_vote", lambda *args: drawn.append(1) or render(*args))
+    pe.strip(pe.use_record(psd, RED_BLOON, facts))
+    assert facts["icc"][0] == 1.0
+    for count, (png, icc) in enumerate(((raw_png, False), (converted, True)), 1):
+        assert pe.export_icc(psd, png) is icc and pe.icc_vote(psd, png)[0] == (0.0 if icc else 1.0) and len(drawn) == count
+    pe.use_record(psd, RED_BLOON, {**facts, "icc": [0.0, 5000]})
+    assert pe.icc_vote(psd, raw_png) == (0.0, 5000) and pe.export_icc(psd, raw_png) and len(drawn) == 2
+
+
 def test_mini_doomer_hp_5_to_8(clone, parser, tmp_path):
     """S2's gate: 2 flag bytes, the parser reads 8, 0 pixels differ outside the row mask, a rerun does nothing. The PSD
     is saved with no merged image (owner 2026-11-07)."""
