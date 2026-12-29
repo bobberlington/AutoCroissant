@@ -17,7 +17,7 @@ The Tabletop Simulator save lives in the card repo at `TTS/Impossibility Simulat
 commands/tts_save.py updates it: image links pinned to commit shas, renames followed, missing cards added to
 complete decks (an empty one filled from a template card at its own Transform), new cards added to hand-picked decks
 with `add_new_since`, Nicknames set to the website's names (each variant picture by its own PNG since 2026-10-25,
-`tts_save.db_names`: A_Snack.png had read "Supper"), the Lua resizeTargets table regenerated. An existing card's
+`tts_save.db_names`: A_Snack.png had read "Supper"), the global script written as `TTS/Global.lua` has it (since 2026-12-28 nothing generated goes into it). An existing card's
 Description, GMNotes, Memo, Tags and scripts are the team's: never changed (role tags were cleared once, until
 2026-10-22); new cards start with them empty.
 

@@ -569,9 +569,8 @@ items), and Militron (No Armor), Anubisath Guardian, Qiraji Soldier, Silithid (m
 - Turn markers: 6 BlockSquare "Has not taken its turn". RNG: Die_6_Rounded "Redirection Cube", Quarter "Order
   Determinator" (ch 04). Also 2 go bowls "Pebbles", 16 HandTriggers, a Custom_Board (`MDW/Raid_Boss_Table_Top.png`), "Flex Table
   Control".
-- Large cards: Lua `resizeTargets` keyed by Nickname (case-sensitive): Azamoth the Possessed Vessel, Igor Roballtowski,
-  Mettaton EX, Mettaton NEO, Militron (No Armor), Morpho Knight, Shadow Queen: exactly the 7 Auxiliary/Creatures cards,
-  resized to 3,1,3 out of a container; the updater keeps the table in step with the website Nicknames.
+- Large cards: a card whose picture is under `Creatures/` or `Auxiliary/Creatures/` goes to scale 3 when it leaves a deck or bag
+  (Global.lua `isLarge`, 2026-12-28; before, a list of names).
 
 ## 8. How the bot and the website expose the rules
 

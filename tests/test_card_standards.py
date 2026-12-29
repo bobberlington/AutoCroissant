@@ -61,10 +61,10 @@ def old_glyphs(layer, fonts) -> list:
 # ========================
 def test_badge_tags_are_the_fonts_glyphs():
     """badge_<tag>, "/" as "_" and "-" as "m" (build_stoogedings.badge_glyph): reversible, so the font is the source.
-    The checkout's font (the vocabulary the bake and the guards must match), not the pin's."""
+    The tree under test's font, else the clone's (the vocabulary the bake and the guards must match), not the pin's."""
     from fontTools.ttLib import TTFont
-    from conftest import CLONE
-    font = CLONE / "MDW/Fonts/stoogedings.ttf"
+    from conftest import CLONE, SITE_SRC
+    font = next(f for f in (SITE_SRC / "MDW/Fonts/stoogedings.ttf", CLONE / "MDW/Fonts/stoogedings.ttf") if f.is_file())
     glyphs = [n for n in TTFont(str(font)).getGlyphOrder() if n.startswith("badge_") and "." not in n]   # not .salt
     tags = {("-" + n[7:] if n.startswith("badge_m") else n[6:]).replace("_", "/") for n in glyphs if "_cost_" not in n}
     assert tags == set(psd_edit.BADGE_TAGS) and len(psd_edit.BADGE_TAGS) == len(set(psd_edit.BADGE_TAGS)) == 1140
