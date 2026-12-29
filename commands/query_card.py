@@ -7,6 +7,7 @@ from discord import AllowedMentions, Embed, File, Interaction
 from discord.utils import escape_markdown
 from hashlib import sha256
 from io import BytesIO
+from itertools import groupby
 from json import dumps, loads
 from operator import eq, ge, gt, le, lt
 from os.path import basename, dirname, splitext
@@ -17,7 +18,7 @@ from typing import Optional
 from unicodedata import category, normalize
 from numpy import array, flatnonzero, int32, maximum, minimum, where, zeros
 from pandas import DataFrame, Index, Series, concat, to_numeric
-from re import compile, escape, IGNORECASE, MULTILINE, search, split
+from re import Pattern, compile, escape, IGNORECASE, MULTILINE, search, split
 from urllib.parse import quote
 
 from global_config import CARD_REPO, CARD_TREE_JSON, EDITS_PATH, SITE_URL, TIMEZONE
@@ -80,6 +81,9 @@ TIMING_TAG = compile(r"\(?(?:(-?\d+)/)?(\d+)(cd|gcd|u|pg|pt|pgt)\)?", IGNORECASE
 DURATION = compile(r"(\d+)t(\d*)", IGNORECASE)          # a status duration as cards print it: 2T, 2T1 (TTS duration)
 STATUS_RULE = "[X]T[Y]"                                  # Status Effects' SYNTAX line: how a duration reads
 ABBREVIATION = compile(r"(?:^|(?<=\. ))\(?([A-Z]+(?:/[A-Z]+)*)\)?\s*=\s*([^.\n]+)", MULTILINE)   # "SP = Star Points." (app.js)
+LIST_NUMBER = compile(r"(?:\d+\./)*(\d+|[a-z])[.)]\s", IGNORECASE)   # a line's own number in its list (2. 1) A. 2./3.)
+SMALL_WORDS = frozenset(("a an the of to in on is are be do does can how what when who which many much i my it its you "
+                         "your and or with for if there").split())   # /query_rulebook's words apart: left out (app.js)
 PUNCT = "[.'\u2019]"                                      # what a word typed without them also finds (loose)
 ABBR_END = r"(?:(?<=\.[a-z])\.)?"                          # after the last letter: only an abbreviation's '.' (N.M.E.)
 WORD_END = r"(?:['\u2019]|(?<=\.[a-z])\.)?"                 # before the next word: a ' or ABBR_END, never a sentence's end
@@ -2332,11 +2336,15 @@ def query_rulebook(interaction: Interaction,
         n = next((n for name, _, n in pages if name == BAN_LIST), 0)
         pages = [page for page in pages if page[0] != BAN_LIST] + [(BAN_LIST, part, n or 1)]
     links = [("Rulebook on the website", search_link("rules", link))]
+    lead, place = _term_first(text, pages if limit < 0 else pages[:limit])
+    apart = None
+    if not pages:
+        said, page = _card_pointer(text)                 # a card's name: its card ('Enfeebled')
+        if not lead and not said:                        # 'cooldown negated': the lines with both words
+            apart, pages = rulebook_words_apart(card_repo.rulebook_dff, text)
     shown = pages if limit < 0 else pages[:limit]
-    lead, place = _term_first(text, shown)
     if not pages:
         print(f"Search {'term' if lead else 'miss'}: /query_rulebook {text!r}")
-        said, page = _card_pointer(text)                 # a card's name: its card ('Enfeebled')
         links += [("Card page", page)] if page else []
         fix = card_repo.book_respelled(text) if find == text else None     # 'defence': defense's lines
         if fix:
@@ -2354,10 +2362,12 @@ def query_rulebook(interaction: Interaction,
             links = []
         if any(name == BAN_LIST for name, *_ in shown):     # last: a limit cuts it first
             links.append((BAN_LIST, f"{SITE_URL}/#/rules/banlist"))
-    head = f"{lead}{said} on {count} line{'s' if count != 1 else ''} of {' and '.join(where)}{note}"
+    lines = f"{count} line{'s' if count != 1 else ''} of {' and '.join(where)}"
+    head = (f"No rulebook line has '{text}' together; {lines} {'have' if count != 1 else 'has'} all its words" if apart else
+            f"{lead}{said} on {lines}{note}")
     head += f" (showing {len(shown)} chapters):" if len(shown) < len(pages) else ":"
     blocks = [head] + [f"**{name}{f' · {title}' if title else ''}**"
-                       + "".join(f"\n- {_bold(render_type_tokens(line, escape=True), find)}" for line in lines)
+                       + "".join(f"\n- {_bold(render_type_tokens(line, escape=True), apart or find)}" for line in lines)
                        for name, groups, _ in shown for title, lines in groups]
     messages = [blocks[0]]
     for block in blocks[1:]:                         # whole sections per message while they fit
@@ -2483,6 +2493,54 @@ def rulebook_lines(pages: DataFrame, text: str) -> list:
     return [(name, groups, len(held)) for name, groups, held in found]
 
 
+def rulebook_words_apart(pages: DataFrame, text: str) -> tuple:
+    """
+    The lines of pages holding every word of text in any order (SMALL_WORDS aside), each where a word starts, an
+    abbreviation whole or as its meaning's word (book_abbreviation: SP, never 'spent'), one of 1 or 2 letters whole, a
+    number whole and never the list's own (_unnumbered); section titles are no lines (app.js bookApart).
+
+    Returns:
+        (its words as one regex, for _bold; rulebook_lines' [(page name, [(section title or "", [lines])], lines)], the
+        most lines first, a line whose cut would lose a word whole); (None, []) for fewer than 2 words or no line
+    """
+    words = [w for w in dict.fromkeys(text.lower().split()) if w not in SMALL_WORDS]
+    if len(words) < 2:
+        return None, []
+    words = [Whole(w, abbr[1]) if (abbr := book_abbreviation(w, pages)) else Whole(w, (w,)) if search(r"^[a-z]{1,2}$", w)
+             else w for w in words]
+    each = [compile((r"(?<![a-z\d.])" if w[0].isdigit() else "(?<![a-z])") + f"(?:{_book_pattern(w)})"
+                    + (r"(?!\.?\d)" if w[-1].isdigit() else ""), IGNORECASE) for w in words]
+    either = compile(f"(?!^{LIST_NUMBER.pattern})(?:" + "|".join(word.pattern for word in each) + ")", IGNORECASE)
+    found, none = [], [None] * len(pages)
+
+    def holds(line: str) -> bool:
+        line = _unnumbered(line)
+        return all(_book_at(word, line) is not None for word in each)
+
+    for name, ability, title, secs in zip(pages.index, pages["ability"], pages.get("title", none), pages.get("sections", none)):
+        rows = [BULLET.sub("", " ".join(line.split())) for line in str(ability).split("\n")]
+        secs = secs if isinstance(secs, list) else []
+        heads = {s for s, *_ in secs} | ({0} if rows[0] == title else set())
+        hits = [i for i, line in enumerate(rows) if i not in heads and holds(line)]
+        if hits:
+            of = {i: sec for sec in secs for i in range(sec[0], sec[1])}       # nested: the innermost
+            groups = [(sec[2] if sec else "", [cut if holds(cut := _cut(rows[i], either)) else rows[i] for i in run])
+                      for sec, run in groupby(hits, key=of.get)]
+            found.append((name, groups, len(hits)))
+    found.sort(key=lambda page: (-page[2], str(page[0]).lower()))
+    return (either, found) if found else (None, [])
+
+
+def _unnumbered(line: str) -> str:
+    """line without its list's own numbers: the one it starts with, and those counting on from it (8. Health 9. Defense;
+    app.js unnumbered)."""
+    own = LIST_NUMBER.match(line)
+    while own:
+        line = line[:own.start()] + line[own.end():]
+        own = own[1].isdigit() and search(rf"(?<=\s)({int(own[1]) + 1})[.)]\s", line)
+    return line
+
+
 def _section_groups(rows: list, secs: list, hits: list, text, pattern, own: int, lead=None) -> list:
     """rulebook_lines' [(section title or "", [lines])] for a page's rows: hits under their sections, in book order (lead's
     sections and lines first); a section titled text (a tuple: its last), or whose title alone in it holds it: _opening,
@@ -2572,7 +2630,10 @@ def _cut(line: str, text: str) -> str:
 
 
 def _book_pattern(text) -> str:
-    """text as a regex (loose), its " (straight or curly) finding either printed quote; a tuple: any of its texts."""
+    """text as a regex (loose), its " (straight or curly) finding either printed quote; a tuple: any of its texts;
+    a compiled regex (rulebook_words_apart): as it is."""
+    if isinstance(text, Pattern):
+        return text.pattern
     if isinstance(text, tuple):
         return "|".join(_book_pattern(t) for t in text)
     if isinstance(text, Whole):

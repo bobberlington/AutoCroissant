@@ -35,6 +35,7 @@ card_commands = {
     "/query_ability <query> [limit] [howmany]": "Posts the cards matching text or conditions (syntax below); howmany: just the count.",
     "/query_rulebook <search_text> [limit]": "Quotes the rulebook lines holding the text, by chapter and section (the ban list too); "
                                              "a section's title brings its rules; an abbreviation (SP, OS) only as a word; "
+                                             "words no line has together: the lines with all of them (cooldown negated); "
                                              "multi hit also finds multi-hit, "
                                              "defensive minion and buff stack their icons; "
                                              "a terms index word gets its meaning; "

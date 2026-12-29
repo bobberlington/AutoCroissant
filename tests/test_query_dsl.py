@@ -828,6 +828,63 @@ process.stdout.write(JSON.stringify([["dmg", "21-damage-types.md"], ["sp", "02-a
     assert found == [["normal reduced", "life steal"], ["general sp"]]   # before: ["normal reduced"], [] (all shown)
 
 
+def test_rulebook_words_apart_find_their_lines(monkeypatch):
+    """/query_rulebook: a search no line holds quotes the lines with all its words in any order, each where a word starts
+    (a number whole, never its list's own; an abbreviation whole), small words aside, a line whole when its cut would lose
+    a word; a title is no line; a card's name points to its card instead; fewer than two words: as before."""
+    import commands.utils as utils
+    from pandas import DataFrame
+    far = "Cooldown abilities " + "x " * 120 + "charge while negated."
+    text = "\n".join(["Negation", "", "COOLDOWNS ARE NEGATED", "- Cooldown abilities still charge while negated.",
+                      "A renegated cooldown.", "10 speed.", "The sword of a dark knight.", "2. Minions deck.", "2./3. Minions.",
+                      "3) 3 minions, or 2.", "8. Health 9. Defense markers.", "", "LONG", far])
+    monkeypatch.setattr(cm.stats_db, "stats", {"Dark Sword": cm.CardInfo(name="Dark Sword", card_type="item",
+                                                                          path="Items/Dark Sword.psd")})
+    repo = qc.CardRepository()
+    repo._add_file_to_registry("Items/Dark Sword.png")
+    repo.rulebook_dff = DataFrame({"ability": [text], "title": ["Negation"], "sections": [
+        [[2, 12, "COOLDOWNS ARE NEGATED", "cooldowns-are-negated"], [12, 14, "LONG", "long"]]]}, index=["22. Negation"])
+    monkeypatch.setattr(qc, "card_repo", repo)
+    for typed in ("Negated the cooldown", "sword dark", "dark sword", "minions 3", "speed 0", "how to charge", "charge a charge",
+                  "deck 2", "9 markers"):
+        qc.query_rulebook(utils.make_simple_fake_interaction(1), typed)
+    sent = [kw["content"] for _, kw in utils.dispatch_queue]
+    utils.dispatch_queue.clear()
+    assert sent[0] == ("No rulebook line has 'Negated the cooldown' together; 2 lines of 1 rulebook chapter have all its words:"
+                       "\n\n**22. Negation \u00b7 COOLDOWNS ARE NEGATED**\n- **Cooldown** abilities still charge while **negated**."
+                       f"\n\n**22. Negation \u00b7 LONG**\n- **Cooldown**{far[8:-8]}**negated**.")
+    assert sent[1].startswith("No rulebook line has 'sword dark' together; 1 line of 1 rulebook chapter has all its words:")
+    assert sent[3].endswith("**22. Negation \u00b7 COOLDOWNS ARE NEGATED**\n- 3) **3** **minions**, or 2.") and "; 1 line of" in sent[3]
+    assert [sent[2]] + sent[4:] == ["No rulebook lines match 'dark sword'.\n**Dark Sword** is an item: /query Dark Sword"] + [
+        f"No rulebook lines match '{typed}'." for typed in ("speed 0", "how to charge", "charge a charge", "deck 2", "9 markers")]
+
+
+def test_website_rulebook_words_apart_as_the_bot(tmp_path):
+    """The website's Rulebook search (app.js bookApart) finds as many lines, in the same printed chapters, as the bot's
+    rulebook_words_apart on the real book, and keeps the blocks holding one."""
+    from pandas import DataFrame
+    from commands import rulebook
+    from global_config import RULEBOOK_SRC
+    source = {f"{RULEBOOK_SRC}/{p.name}": p.read_text(encoding="utf-8") for p in (SITE_SRC / "site" / "rulebook").glob("*.md")}
+    book = rulebook.chapters(source)
+    pages = DataFrame({"ability": [c["text"] for c in book], "title": [c["title"] for c in book],
+                       "sections": [c.get("sections") for c in book]}, index=[c["file"] for c in book])
+    typed = ["cooldown negated", "mine minion", "speed tie", "defense mode intercept", "replace creature", "revive points",
+             "summon creature", "field slots", "2 defense", "copy ability", "0 speed", "how to win", "6 items", "2 minions", "10 health",
+             "cooldown - negated", "sp cost", "hp minion", "pf damage", "bot item", "p minion"]
+    bot = [sorted((name, n) for name, _, n in qc.rulebook_words_apart(pages, q)[1]) for q in typed]
+    assert all(bot[:9]) and not any(bot[10:16])         # a list's own number: no word of its line
+    assert all(bot[16:19]) and not any(bot[19:])        # SP as a word, never spent, both or play
+    site = _app_book(tmp_path, f"""const dir = {json.dumps(str(SITE_SRC / "site" / "rulebook"))}, files = {json.dumps(sorted(pages.index))};
+const chapters = files.map(file => ({{ file, ast: RB.parse(fs.readFileSync(`${{dir}}/${{file}}`, "utf8")) }}));
+process.stdout.write(JSON.stringify({json.dumps(typed)}.map(q => {{ const found = bookApart(bookFold(q), chapters);
+  return (found?.chapters || []).map(c => [c.file, RB.plainText(c.ast, false).split("\\n").filter(l => found.holds(bookFold(l))).length]); }})));""")
+    assert [[tuple(page) for page in pages] for pages in site] == bot
+    app = (SITE_SRC / "site" / "assets" / "app.js").read_text(encoding="utf-8")
+    rules = app[app.index("function renderRules(r) {"):app.index("// a deep link's place, again once")]
+    assert "!shown.length && !bans ? bookApart(typed, chapters)" in rules and "bookLines(el).some(apart.holds)" in rules
+
+
 def test_old_rulebook_page_links_open_their_chapter(tmp_path):
     """The bot's 10-25 changelog posts link old Photoshop rulebook pages (#/rules?q=11%20Abilities4): app.js bookPage
     opens the chapter of that number and title; any other search still searches."""

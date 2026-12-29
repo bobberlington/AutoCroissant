@@ -242,6 +242,12 @@ on each side (`multihit` and `multi hit` find MULTI-HIT, `negation immune` negat
    Since 2026-12-28 a term of the terms index or a spelling (`lifesteal`, `CDMG`, `true DMG`) has its words and section's
    button first when the lines shown lack its section (`_term_first`; the website's Rulebook search always, above the
    chapters: app.js `bookTerm`, terms.js `termNamed`, the same spellings as `term_words`: `tests/test_site_terms.py`).
+   Since 2026-12-29 a text of two or more words that finds nothing (no ban list line, term or card's name either) quotes
+   the lines holding all its words in any order (`rulebook_words_apart`; app.js `bookApart`): SMALL_WORDS (a, the, how...)
+   aside, each as typed where a word starts (negate: negated), a number whole (0 not in 10) and never the list's own (`2.`,
+   `1)`, `2./3.`, `8. Health 9. Defense`: `_unnumbered`, app.js `unnumbered`; else `6 items` quotes `6. The DISCARD PILE`),
+   section titles no lines, no synonyms (D20): "No rulebook line has 'cooldown negated' together; 1 line of 1 rulebook chapter has all its words:".
+   Both lists of small words are the same. "Did you mean" (11) only when no line has them all.
 10. One result (or `limit` 1) posts as /query does since 2026-11-15 (`_post_card`: one embed, the count line above it,
     'Card page' + the website button, no ambiguity line; its name when the PNG is not in the tree).
     Two or more come as grid images since 2026-10-25 (`post_grids`, commands/card_grid.py): 20 cards per JPEG (4 x 5,
