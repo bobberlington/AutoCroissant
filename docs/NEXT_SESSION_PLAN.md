@@ -71,38 +71,22 @@ Closed 11-23 by cards s3: the phone title box (x0) and x25's Navigation API need
 
 ## Waiting on events
 
-- [x] **The first automatic Workshop upload**: proven 11-27 (run 45931742919, `result=updated`); 47 automatic runs
-      green to 12-10. If a save change ever goes un-uploaded (workflow_run may not fire for Card sync runs other
-      workflows start), add `gh workflow run workshop.yml` to card-sync.yml's save points.
+Checked 2026-12-28 against every run since 11-23 (evidence: the session report). Still to come:
+
 - [ ] **The Steam token's first renewal**: from 2027-05-25 (expiry 2027-06-24) a run renews it and saves it with
       `WORKSHOP_SECRETS_TOKEN` ("login token renewed until ... and saved" in the steam step).
-- [ ] The next website text edit or guard redraw after AC 640445a6 (`cards-20261202`): the edited story keeps no Txt2
-      view keys 1 or 2, and Photoshop 2025+ opens it (Archaeology 10.46).
-- [ ] The next guarded push of a PSD with an embedded star/type picture named unlike its look (AC 74d08d09): it links
-      the look's Types file or keeps the picture.
-
-Proven 11-22: the delta-free Land, PNGs recompressed after Decided, the Follow-up window past Landed (runs
-44839860535, 44839860345), x12's WebP encode (45082969963), the push-lane Rulebook PDF on its own artifact
-(44987581999), psd_details VERSION 13 -> 14 -> 15 through gate G4.
-
-- [ ] **The first maker guarded push after TC cbd4bb1d** (r4-0: Follow up and the post in the check job): run
-      `~/Documents/Tools/wt/scratch/s1122/research5/actbake-1122-s1-prep/land/first_push_check.sh` (kept, like
-      `scratch/s1122/tasks/jsx-png/`). If its guards re-export a PNG it also proves the early save (r60-1: Land
-      retrying, the follow-up's re-pin, the early 'Card sync: TTS save updated' commit and its one extra post). The
-      kept push lane needs a push whose fixes keep every picture. The check job's 60 min is far off (longest real push
-      445 s).
-- [ ] **The first real Preview press since 11-19**: the preview reads at the commit, x20's 250 ms hand-over, x34's
-      caption, x37 (the tab in front checks), r5-1 (the blob post takes about 0.4 s: read the lane log).
-- [ ] **The first website edit that bakes** (none since 11-19): one Card sync, not a second taking over the after-bake
-      job; the first live `+ability` bake (12 of the 18 minions have room); x33 (a moved effect-layer line keeps its
-      look); Mosling, Moose Goose and Wickerbottom title copies on their arc; Tainted Jacob's parity; r40-1 (a stars
-      edit that undoes a shrink).
+- [ ] The next guarded push of a PSD with an embedded star/type picture named unlike its look (AC 74d08d09): it links the look's
+      Types file or keeps the picture.
+- [ ] **The first real Preview press since 11-19**: the preview reads at the commit, x20's 250 ms hand-over, x34's caption, x37 (the tab
+      in front checks), r5-1 (the blob post takes about 0.4 s: read the lane log).
+- [ ] Website edits that bake (the plain case is proven, 46164993342): the first live `+ability`; x33 (a moved effect-layer line keeps
+      its look); Mosling, Moose Goose and Wickerbottom title copies on their arc; Tainted Jacob's parity; r40-1 (a stars edit that undoes a
+      shrink).
 - [ ] The next named-cards Card sync dispatch: its site build and Card checks start with its data job.
-- [ ] The next runner Python patch (still 3.14.10): the cached venv re-pointed, not rebuilt.
-- [ ] Rulebook PDF: the next zip 404 (r5-0 asks again; the 404 hit run 45071425967 before it landed); the next push
-      that changes the TTS pages' text (r6-1 ends the push's look); a `--baked` save that takes a new name.
-- [ ] The first real change of a linked file on a card the fork releases made redrawable (`cards-20261122`, and
-      Burly Bomb's Reduce Noise in `cards-20261123`): Card sync redraws it (no "could not draw it again" note).
+- [ ] A `--baked` save that takes a new name.
+- [ ] The first real change of a linked file on a card the fork releases made redrawable (`cards-20261122`, Burly Bomb's Reduce Noise in
+      `cards-20261123`), and the first one a card's PNG can't follow (a `refused` key in `db/links.json`, a hand flag, "Linked redraw" 0
+      due on the next run).
 
 ## Owner
 
