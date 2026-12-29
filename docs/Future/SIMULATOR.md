@@ -141,12 +141,12 @@ so an unruled item is either a switch or keeps its cards out of the pool.
 | Gap | Where | Reach |
 |---|---|---|
 | Pair turns with uneven slots | 08, 16 | Nearly every game: a team down to its last creatures has fewer slots. 6 cards count "pair turns" |
-| "One ACTION" against "2 innate actions" and +1 Action | 09, 11 | 17 legal cards state or change the count, beside Inspired and Restrained |
-| Health lost and star level of a slot with several creatures | 08 | Turn-order ties once minions are out; 55 legal cards summon |
+| ~~"One ACTION" against "2 innate actions" and +1 Action~~ | 09, 11 | Ruled 2026-12-28: the one action is the innate one; a card changes the count |
+| ~~Health lost and star level of a slot with several creatures~~ | 08 | Ruled 2026-12-28: its fastest creature's |
 | Reacting to (OFS), (OS), (OD) | 12 | 60 legal cards; decides where reaction windows open |
-| Must creatures in hand be defeated to win? | 01, 15 | Narrow, as (16) forces a refill, but the engine needs one end test |
-| Hand limits; summoning from hand except into an empty slot | 16 | Bounds the legal moves |
-| "Cleanse", "Auto-equip" | cards only | 10 legal cards each, no definition in any chapter |
+| ~~Must creatures in hand be defeated to win?~~ | 01 | Ruled 2026-12-28: yes; both last creatures at once is a draw |
+| Summoning from hand except into an empty slot | 16 | Bounds the legal moves (no hand limit: ruled 2026-12-28) |
+| ~~"Cleanse", "Auto-equip"~~ | 19, 14 | Ruled 2026-12-28: all stacks; into play at once for no SP |
 | `Auxiliary/Creatures/` cards | none | 7 cards with no rule; legal abilities name 5 |
 | Lost Kin "always go first in its lane" | card text | The last card counting lanes as turns |
 
@@ -158,8 +158,8 @@ Known gaps still lists seven lane cards; the other six now say "pair turn".
 |---|---|---|
 | ATK - DEF stops at 0 | Unwritten; (10) implies it | 3.5% of pairs |
 | Twice and triple speed mean at least that | A reading, not chapter text | 3.6% of pairs |
-| No combo damage on sneak attacks or ability DMG | Silent (10) | Every sneak attack |
-| Starting BRICKS are 0 | Silent; the TTS save starts at 0 | Field card timing |
+| Combo damage on sneak attacks, none on ability or item DMG | Ruled 2026-12-28 (10) | Every sneak attack |
+| Starting BRICKS are 0 | Ruled 2026-12-28 (03) | Field card timing |
 | Unspent SP are lost | (08) "set to 7" | Item timing |
 
 ### Balance data it would feed

@@ -143,7 +143,7 @@ File names in the headings are new unless they already exist in `site/assets/`; 
   6. Tags used on cards and defined nowhere: (XCD) 27 occurrences, (XGCD) 24, (XU) 8; by distinct cards (1GCD) 20,
      (2CD) 14, (1CD) 13, (2U) 6, (2GCD) 2, (3U) 1, (4U) 1.
   7. Undefined words: "prime creature", "tier", "proc", "instance", "cleanse", "innate actions", "N.M.E.".
-  8. Silent: which creature's star level breaks a lane tie (08); whether combo damage applies to sneak attacks or
+  8. (Most of 7 and 8 were ruled on 2026-12-28: the rules skill's `answering-and-gaps.md`.) Silent: which creature's star level breaks a lane tie (08); whether combo damage applies to sneak attacks or
      ability DMG and how "25% +1" rounds (10); "one ACTION" (09) vs "2 innate actions" (11 Abilities7) and Inspired
      (+1 Action); whether creatures still in hand must be defeated to win (01 Getting Started, 15 Minions); hand
      limits and summoning from hand beyond refilling a slot (16); starting BRICKS; whether (OFS)/(OS)/(OD) can be
