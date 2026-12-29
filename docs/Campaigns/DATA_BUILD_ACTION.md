@@ -1011,7 +1011,8 @@ A duplicate's change is listed under its original.
 - **Which pushes.** Each push in the run's batch that brought at least one event gets one message, oldest first. A push with
   no card events (site code, the save alone, `Types/` art with no data change) gets none. The run's own commit M is a push:
   baked edits post as "Website edits baked into the PSDs" (a baked card is not listed under New art too, nor under
-  Moved and renamed: its bake line ends "(renamed from Old)", a stars bake's says "(moved to 4 Stars)"). Parser
+  Moved and renamed: its bake line ends "(renamed from Old)", a stars bake's says "(moved to 4 Stars)"; nor under
+  Changed for its ability alone: its bake line says the words). Parser
   re-reads never post (owner 2026-11-11: the website keeps them).
 - **The message.** Titled with who pushed and when, for example "Zomoroko, Oct 22 14:05: 1 new, 2 changed", linked to the
   push's compare view (`before...after`). It uses the website's card-kind words (`KIND_LABEL` in `site/assets/app.js`: Creature,
@@ -1027,11 +1028,15 @@ A duplicate's change is listed under its original.
   - Database edits: "Name: title 'adrenaline' → 'Adrenaline'; author A → B; subseries → … (by …, on the website / via
     Discord)": old and new (a field that was empty, and artwork sources, show the new value only); an ability as under
     Changed; whitespace alone reads "line breaks only" / "spacing only".
+  - Baked into the PSDs: "Name: hp 5 -> 8", "Name: ability 'on PF.' -> 'on the PF.'" (the bake's reason, the words as
+    under Changed; the commit and the website's Changes page say the same).
+  - A note every line of a part ends with, "(by …, on the website)" or "(PNG re-made)", is said once, in its heading.
 - **Links.** Each card links to `SITE_URL/c/<slug>/`, the slug found by the site's `key` (the database name; `name` is the
   shown title); when the card has no slug yet (a new card the site has not built), the link falls back to `#/cards?q=`.
   A rulebook page (not in `cards.json`) links the rulebook searched for it, `#/rules?q=` (2026-10-23).
 - **Limits.** Discord allows at most 10 embeds, 4,096 characters per description and 6,000 characters per message in all.
-  Anything past that in one push becomes "N more on the website" (`#/changes/changelog`). At most 20 messages per run, about
+  A part longer than one description goes on in the next embed. Anything past the message in one push becomes "N more on
+  the website" (`#/changes/changelog`): about 40 edited abilities fit. At most 20 messages per run, about
   one a second (webhooks allow roughly 5 per 2 s); the rest wait for the next run, through the cursor.
 - `allowed_mentions: {"parse": []}`.
 - **Failure alerts** go to the standards channel (§6.3, step 9).

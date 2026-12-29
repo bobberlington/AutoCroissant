@@ -6,9 +6,10 @@ edit.js editsFile port). No Discord, network or psd-tools.
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date
+from difflib import SequenceMatcher
 from json import dumps as json_dumps, loads as json_loads
 from re import compile as re_compile, fullmatch, sub
-from typing import Optional
+from typing import Callable, Optional
 from unicodedata import combining, normalize
 
 from commands.card_models import CardInfo, CardStats, card_name
@@ -40,6 +41,8 @@ NAMES_OK = "names_ok"
 COLOR_FIELDS = ("name", "ability")      # textcolor.js FIELDS, build_site COLOR_FIELDS
 COLOR = re_compile(r"^#[0-9a-f]{6}\Z")
 COLORS_MAX, PHRASE_MAX = 64, 200
+TEXT_SHORT = 60                                 # changed_words: a side this short shows whole; longer ones are cut
+TEXT_HUNKS = 2                                  # changed spots shown per text; the rest "(+N more)"
 
 
 def valid_colors(value) -> bool:
@@ -69,6 +72,42 @@ def color_text(one: dict) -> str:
         n = int(numbered.group(2))
         phrase, nth = numbered.group(1), f" ({n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')})"
     return one["field"].capitalize() + (f": '{phrase}'{nth}" if phrase else "") + f" coloured {one['color']}"
+
+
+def _clip(text: str, size: int = TEXT_SHORT) -> str:
+    """Cut at a word, "…" after."""
+    if len(text) <= size:
+        return text
+    cut = text[:size + 1].rsplit(" ", 1)[0] if " " in text[:size + 1] else text[:size]
+    return cut.rstrip(" ,;:") + "…"
+
+
+def quoted(words: list) -> str:
+    """"'Deal 2 damage to…'": the words in quotes, cut at a word."""
+    return f"'{_clip(' '.join(words))}'"
+
+
+def changed_words(old: Optional[str], new: Optional[str], quote: Callable = quoted, arrow: str = "->") -> str:
+    """
+    "'have +1 DEF.' -> 'have +0.5 DEF.'": the words an edit changed with one word around them (at most TEXT_HUNKS
+    spots), each side cut at a word; a short text whole; "rewritten: 'the new text…'" when most words changed.
+    """
+    a, b = (str(t or "").split() for t in (old, new))
+    if not b:
+        return "removed"
+    if not a:
+        return f"{arrow} {quote(b)}"
+    if a == b:                                            # whitespace alone
+        return "line breaks only" if str(old).count("\n") != str(new).count("\n") else "spacing only"
+    if len(" ".join(a)) <= TEXT_SHORT and len(" ".join(b)) <= TEXT_SHORT:
+        return f"{quote(a)} {arrow} {quote(b)}"
+    hunks = [op for op in SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
+    if sum(max(i2 - i1, j2 - j1) for _, i1, i2, j1, j2 in hunks) > max(len(a), len(b)) // 2:
+        return f"rewritten: {quote(b)}"
+    spots = [f"{quote(a[max(0, i1 - 1):i2 + 1])} {arrow} {quote(b[max(0, j1 - 1):j2 + 1])}"
+             for _, i1, i2, j1, j2 in hunks[:TEXT_HUNKS]]
+    more = f" (+{len(hunks) - TEXT_HUNKS} more)" if len(hunks) > TEXT_HUNKS else ""
+    return ", ".join(spots) + more
 
 
 def art_list(art) -> list:
@@ -510,8 +549,10 @@ __all__ = [
     'RENAME',
     'SITE',
     'as_parsed',
+    'changed_words',
     'dump_edits',
     'dup_pictures',
+    'quoted',
     'valid_colors',
     'valid_parts',
 ]

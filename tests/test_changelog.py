@@ -334,6 +334,25 @@ def test_a_baked_card_is_listed_once():
     assert alone["embeds"][0]["description"] == "**Baked into the PSDs**\n[B](https://site/#/cards?q=B): stars not baked: x (renamed from A)"
 
 
+def test_a_long_section_goes_on_in_the_next_embed():
+    """A big website edit fills the message, not one embed; its editor is said once, in the heading (two editors: on
+    each line); a stacked ability is told by its bake line alone, its words no formatting."""
+    edited = [{"kind": "edited", "card": f"Card {i}", "fields": {"ability": ["on PF", "on the PF"]}, "edit_by": "mike"} for i in range(60)]
+    first, second = cl.payload(cl.number(edited, 0, at=T), "https://site")["embeds"]
+    assert first["description"].startswith("**Database edits** (by mike, on the website)\n[Card 0](")
+    text = first["description"] + "\n" + second["description"]
+    assert text.count("(by mike") == 1 and [line.count("](https://site/") for line in text.split("\n")] == [0] + [1] * 60
+    assert len(first["description"]) <= cl.DESCRIPTION_MAX < len(text) and len(first["title"] + text) <= cl.MESSAGE_MAX
+    both = cl.payload(cl.number([edited[0], dict(edited[1], edit_by="ann")], 0, at=T), "https://site")["embeds"][0]["description"]
+    assert both.startswith("**Database edits**\n") and both.count("(by mike, on") == both.count("(by ann, on") == 1
+    changed = {"kind": "changed", "card": "A", "fields": {"ability": ["a *b*", "a *c*"], "tags": [[], ["(P)"]]}}
+    bake = {"kind": "baked", "card": "A", "fields": ["parts"], "reason": "ability (1st layer) 'a *b*' -> 'a *c*'", "pngs": ["a.png"]}
+    once = cl.payload(cl.number([changed, dict(changed, card="B"), bake, dict(bake, card="C")], 0, at=T), "https://site")["embeds"]
+    assert once[0]["title"].endswith(": 1 changed, 2 baked") and "[A]" not in once[0]["description"]
+    assert once[1]["description"].startswith("**Baked into the PSDs** (PNGs re-made)\n[A](https://site/#/cards?q=A): "
+                                             "ability (1st layer) 'a \\*b\\*' -> 'a \\*c\\*'\n[C](")
+
+
 def test_payload_stays_within_discord_limits():
     events = [dict(e, push=PUSH) for e in cl.number(
         [{"kind": k, "card": f"{k} card {i} " + "x" * 60, "card_type": "item", "fields": {"ability": ["a", "b"]}}
@@ -343,7 +362,8 @@ def test_payload_stays_within_discord_limits():
                                                         for e in body["embeds"]) <= cl.MESSAGE_MAX
     assert all(len(e["description"]) <= cl.DESCRIPTION_MAX for e in body["embeds"])
     last = body["embeds"][len(body["embeds"]) - 1]["description"]
-    shown = sum(e["description"].count("\n") for e in body["embeds"][:len(body["embeds"]) - 1])   # less the headings
+    shown = sum(not line.startswith("**") for e in body["embeds"][:len(body["embeds"]) - 1]      # less the headings
+                for line in e["description"].split("\n"))
     assert last == f"{len(events) - shown} more on the website: https://michaeljsr.github.io/TTSCardMaker/#/changes/changelog"
 
 

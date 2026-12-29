@@ -13,7 +13,6 @@ CLI: python -m commands.changelog post --db <db dir> --site <url> --out <file>
 """
 from argparse import ArgumentParser
 from datetime import datetime, timezone
-from difflib import SequenceMatcher
 from itertools import groupby
 from glob import glob
 from json import dumps, loads
@@ -25,7 +24,7 @@ from urllib.parse import quote
 
 from global_config import SITE_URL, TIMEZONE
 from commands.card_db import write_text
-from commands.card_edits import art_list, as_parsed
+from commands.card_edits import art_list, as_parsed, changed_words, quoted
 from commands.card_history import same_series, unknown
 from commands.card_models import CardInfo, picture_only, site_cards
 
@@ -74,8 +73,6 @@ EDIT_FIELD = {"card_type": "type", "tags": "ability"}    # a changed field -> it
 UNKNOWN_FIELD = {"display_name": "name"}                 # card_history.unknown's field -> the changelog's
 OWN_FIELDS = ("art",)                                    # a duplicate's own fields (the rest is its original's)
 FIELD_WORD = {"name": "title", "art": "artwork sources", "ability_art": "ability artwork source"}   # changes.js FIELD (ability_art: October's lines)
-TEXT_SHORT = 60                                          # an ability side this short shows whole; longer ones are cut
-TEXT_HUNKS = 2                                           # changed spots shown per ability; the rest "(+N more)"
 
 
 # ========================
@@ -447,41 +444,14 @@ def _value(value) -> str:
     return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
-def _clip(text: str, size: int = TEXT_SHORT) -> str:
-    """Cut at a word, "\u2026" after."""
-    if len(text) <= size:
-        return text
-    cut = text[:size + 1].rsplit(" ", 1)[0] if " " in text[:size + 1] else text[:size]
-    return cut.rstrip(" ,;:") + "\u2026"
-
-
-def _quote(words: list) -> str:
-    return "'" + _md(_clip(" ".join(words))).replace("*", "\\*").replace("_", "\\_").replace("~", "\\~").replace("`", "'") + "'"
+def _escaped(text: str) -> str:
+    """Card text without Discord's formatting."""
+    return _md(text).replace("*", "\\*").replace("_", "\\_").replace("~", "\\~").replace("`", "'")
 
 
 def text_change(old: Optional[str], new: Optional[str]) -> str:
-    """
-    "'have +1 DEF.' \u2192 'have +0.5 DEF.'": the words an edit changed with one word around them (at most TEXT_HUNKS
-    spots), each side cut at a word; a short text whole; "rewritten: 'the new text\u2026'" when most words changed.
-    """
-    a, b = (str(t or "").split() for t in (old, new))
-    if not b:
-        return "removed"
-    if not a:
-        return f"\u2192 {_quote(b)}"
-    if a == b:                                            # whitespace alone
-        return "line breaks only" if str(old).count("\n") != str(new).count("\n") else "spacing only"
-    if len(" ".join(a)) <= TEXT_SHORT and len(" ".join(b)) <= TEXT_SHORT:
-        return f"{_quote(a)} \u2192 {_quote(b)}"
-    hunks = [op for op in SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
-    if not hunks:
-        return f"{_quote(a)} \u2192 {_quote(b)}"
-    if sum(max(i2 - i1, j2 - j1) for _, i1, i2, j1, j2 in hunks) > max(len(a), len(b)) // 2:
-        return f"rewritten: {_quote(b)}"
-    spots = [f"{_quote(a[max(0, i1 - 1):i2 + 1])} \u2192 {_quote(b[max(0, j1 - 1):j2 + 1])}"
-             for _, i1, i2, j1, j2 in hunks[:TEXT_HUNKS]]
-    more = f" (+{len(hunks) - TEXT_HUNKS} more)" if len(hunks) > TEXT_HUNKS else ""
-    return ", ".join(spots) + more
+    """"'have +1 DEF.' \u2192 'have +0.5 DEF.'": card_edits.changed_words for Discord."""
+    return changed_words(old, new, lambda words: _escaped(quoted(words)), "\u2192")
 
 
 def _creatures_change(a, b) -> str:
@@ -523,6 +493,14 @@ def _kind_label(card_type: Optional[str]) -> str:
     return KIND_LABEL.get(card_type or "", card_type or KIND_LABEL["unknown"])
 
 
+def _note(event: dict) -> str:
+    """What a line closes with: " (by mike, on the website)", " (PNG re-made)"; "" for none."""
+    if event["kind"] in ("changed", "edited", "authors"):
+        by = event.get("edit_by") or ""
+        return f" (by {BOT})" if is_bot(by) else f" (by {_md(by)}, on the website)" if by else ""
+    return " (PNG re-made)" if event["kind"] == "baked" and event.get("pngs") else ""
+
+
 def _line(event: dict, site: str, ids: Optional[dict]) -> str:
     """One event as a line of the post, its card linked."""
     kind = event["kind"]
@@ -535,9 +513,7 @@ def _line(event: dict, site: str, ids: Optional[dict]) -> str:
         return f"{title} ({_kind_label(event.get('card_type'))}{stars}){by}"
     if kind in ("changed", "edited", "authors"):
         verdict = f" ({event['verdict']})" if event.get("verdict") else ""
-        by = event.get("edit_by") or ""
-        where = f" (by {BOT})" if is_bot(by) else f" (by {_md(by)}, on the website)" if by else ""
-        return f"{title}: {_changes(event.get('fields') or {})}{verdict}{where}"
+        return f"{title}: {_changes(event.get('fields') or {})}{verdict}{_note(event)}"
     if kind == "renamed":
         return f"[{_md(event['renamed_to'])}]({card_link(event['renamed_to'], site, ids)}) (renamed from {_md(event['card'])})"
     if kind == "moved":
@@ -549,10 +525,9 @@ def _line(event: dict, site: str, ids: Optional[dict]) -> str:
         why, was = event.get("reason") or "", event.get("renamed_from")
         if was:                                           # the rename said once, at the end
             why = _without_rename(why, was, event["card"])
-        why = PLAIN.sub("", why)
-        png = " (PNG re-made)" if kind == "baked" and event.get("pngs") else ""
+        why = (_escaped if kind == "baked" else _md)(PLAIN.sub("", why))      # a bake's holds card text
         renamed = f" (renamed from {_md(was)})" if was else ""
-        return f"{title}: {_md(why)}{png}{renamed}" if why else f"{title}{png}{renamed}"
+        return f"{title}{': ' if why else ''}{why}{_note(event)}{renamed}"
     return title
 
 
@@ -599,10 +574,11 @@ def link_of(group: list, repository: str) -> Optional[str]:
 def payload(group: list, site: str = SITE_URL, ids: Optional[dict] = None, repository: str = "") -> Optional[dict]:
     """
     One push's Discord message: titled title_of(), linked link_of(), one embed per section (SECTIONS order), the
-    website's kind words, within Discord's limits (EMBEDS_MAX embeds, DESCRIPTION_MAX each, MESSAGE_MAX in all); what
-    doesn't fit becomes "N more on the website". A baked card's new art is its bake line's "(PNG re-made)": no New art
+    website's kind words, within Discord's limits (EMBEDS_MAX embeds, DESCRIPTION_MAX each: a section goes on in the
+    next one; MESSAGE_MAX in all); what doesn't fit becomes "N more on the website". A note that closes every line of a
+    section (_note) is said once, in its heading. A baked card's new art is its bake line's "(PNG re-made)": no New art
     line; its rename, the line's "(renamed from Old)", and its move, a stars bake's "(moved to 4 Stars)": no Moved and
-    renamed line (owner, 2026-11-11).
+    renamed line (owner, 2026-11-11); its new ability, the line's words: no Changed line (one with a verdict stays).
 
     Returns:
         The webhook body, or None when there is nothing to post
@@ -611,27 +587,37 @@ def payload(group: list, site: str = SITE_URL, ids: Optional[dict] = None, repos
         return None
     baked = {e["card"] for e in group if e["kind"] == "baked"}
     moved = {e["card"] for e in group if e["kind"] == "baked" and "(moved to " in (e.get("reason") or "")}
+    worded = {e["card"] for e in group if e["kind"] == "baked" and {"ability", "parts"} & set(e.get("fields") or ())}
     was: dict = {}                                        # a baked card -> its old name
     for e in group:
         if e["kind"] == "renamed" and e.get("renamed_to") in baked:
             was.setdefault(e["renamed_to"], e["card"])
     group = [dict(e, renamed_from=was[e["card"]]) if e["kind"] == "baked" and e["card"] in was else e for e in group
              if not (e["kind"] == "art" and e["card"] in baked)
+             and not (e["kind"] == "changed" and e["card"] in worded and not e.get("verdict")
+                      and set(e.get("fields") or ()) <= {"ability", "tags"})
              and not (e["kind"] == "renamed" and was.get(e.get("renamed_to")) == e["card"])
              and not (e["kind"] == "moved" and e["card"] in moved)]
     title, url = title_of(group), link_of(group, repository)
     embeds, total, hidden = [], len(title), 0
     for kinds, heading in SECTIONS:
-        lines = [_line(e, site, ids) for e in group if e["kind"] in kinds]
-        if not lines:
+        told = [e for e in group if e["kind"] in kinds]
+        if not told:
             continue
+        lines, note = [_line(e, site, ids) for e in told], _note(told[0])
         text, shown = f"**{heading}**", 0
-        if len(embeds) < EMBEDS_MAX - 1:                      # the last embed is kept for the closing line
-            for line in lines:
-                grown = f"{text}\n{line}"
-                if len(grown) > DESCRIPTION_MAX or total + len(grown) > MESSAGE_MAX - TAIL_MAX:
-                    break
-                text, shown = grown, shown + 1
+        if note and len(lines) > 1 and all(line.endswith(note) for line in lines):
+            lines = [line.removesuffix(note) for line in lines]
+            text += note.replace("PNG ", "PNGs ")
+        for line in lines:
+            full = len(text) + 1 + len(line) > DESCRIPTION_MAX     # the section goes on in the next embed
+            grown, before = (line, total + len(text)) if full else (f"{text}\n{line}", total)
+            if len(embeds) + full >= EMBEDS_MAX - 1 or len(grown) > DESCRIPTION_MAX \
+                    or before + len(grown) > MESSAGE_MAX - TAIL_MAX:       # the last embed is kept for the closing line
+                break
+            if full:
+                embeds.append({"description": text})
+            text, total, shown = grown, before, shown + 1
         hidden += len(lines) - shown
         if shown:
             embeds.append({"description": text})

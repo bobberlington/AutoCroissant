@@ -69,7 +69,7 @@ import commands.github_api as github_api
 import commands.png_export as png_export
 import commands.psd_edit as psd_edit
 from commands.card_edits import (ORDER, RENAME, SITE, CardAuthors, CardDates, CardEdits, CardRatings,
-                                 color_text, dump_edits, dup_pictures)
+                                 changed_words, color_text, dump_edits, dup_pictures, quoted)
 from commands.card_models import RENAMED, card_name, file_stem
 from commands.git_commit import (API_TIMEOUT, AUTHOR, GIT_TIMEOUT, NO_LAZY, Transient, api, checkout_head, commit_info, git,
                                  local_commit, plural)
@@ -1298,11 +1298,13 @@ def _describe(card: Card) -> str:
     """'hp 5 -> 8, name 'White CLot' -> 'White Clot'': the jobs for the commit subject and the report."""
     parts = []
     for name, value in card.jobs.items():
-        old = next((edit.old for edit in (card.baked.edits if card.baked else []) if edit.field == name), None)
+        edit = next((edit for edit in (card.baked.edits if card.baked else []) if edit.field == name), None)
+        old = edit.old if edit else None
         if name == "parts":
             parts += _describe_parts(card)
-        elif name == "ability":
-            parts.append("ability")
+        elif name == "ability":                 # both sides the layer's own text: breaks and icons as the card spells them
+            parts.append(f"ability {changed_words(*map(psd_edit.normalize_ability, (old, edit.new)))}"
+                         if isinstance(old, str) else "ability")
         elif name == "colors":
             parts += [color_text(one) for one, how in card.colors if how == "baked"] or ["colors"]
         elif name == "types":
@@ -1394,20 +1396,6 @@ def _nth(k: int) -> str:
     return ORDINAL[k - 1] if k <= len(ORDINAL) else f"{k}th"
 
 
-def _short_change(old: str, new: str) -> str:
-    """'heal 2 HP' -> 'heal 3 HP': the words an edit changed, a few around them (the commit line's)."""
-    a, b = old.split(), new.split()
-    lo = 0
-    while lo < min(len(a), len(b)) and a[lo] == b[lo]:
-        lo += 1
-    hi = 0
-    while hi < min(len(a), len(b)) - lo and a[len(a) - 1 - hi] == b[len(b) - 1 - hi]:
-        hi += 1
-    lo, hi = max(0, lo - 1), max(0, hi - 1)
-    cut = lambda words: " ".join(words[lo:len(words) - hi])[:40]
-    return f"{cut(a)!r} -> {cut(b)!r}"
-
-
 def _describe_parts(card: Card) -> list:
     """"ability (3rd layer) 'heal 2 HP' -> 'heal 3 HP'", "4th ability layer deleted": a parts bake's lines."""
     out, plan = [], card.parts
@@ -1418,11 +1406,11 @@ def _describe_parts(card: Card) -> list:
         what = "title" if field_name == "name" else "ability"
         place = f" ({_nth(k)} layer)" if n > 1 and k else ""
         if key == psd_edit.ADD_ABILITY:
-            out.append(f"ability layer added {job['text'][:40]!r}")
+            out.append(f"ability layer added {quoted(job['text'].split())}")
         elif job.get("delete"):
             out.append(f"{_nth(k) + ' ' if n > 1 and k else ''}{what} layer deleted")
         else:
-            out.append(f"{what}{place} {_short_change(was.get(key, job.get('was') or ''), job['text'])}")
+            out.append(f"{what}{place} {changed_words(was.get(key, job.get('was') or ''), job['text'])}")
     return out
 
 
@@ -1825,7 +1813,7 @@ def _pooled(card: Card) -> Card:
     bake_card(card=card, **_worker)
     for baked in [card.baked, *card.views.values()]:
         if baked is not None:
-            baked.edits = [psd_edit.Edit(edit.field, edit.old, None, [], [], None) for edit in baked.edits]
+            baked.edits = [psd_edit.Edit(edit.field, edit.old, edit.new, [], [], None) for edit in baked.edits]
     return card
 
 

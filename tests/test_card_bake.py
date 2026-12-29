@@ -497,7 +497,7 @@ def test_cap_leaves_the_rest_for_the_next_run(github, monkeypatch, pooled):
             shutil.copy(old_psd if ext == "psd" else old_png, paths[ext])
         with open(paths["psd"], "ab") as fh:
             fh.write(b"\0")
-        return SimpleNamespace(psd_path=paths["psd"], png_path=paths["png"], edits=[SimpleNamespace(field="hp", old=5)],
+        return SimpleNamespace(psd_path=paths["psd"], png_path=paths["png"], edits=[SimpleNamespace(field="hp", old=5, new=8)],
                                region=None, reparse={"card": {}, "validator": []}, fx=[], parity={}, flag_bytes=0,
                                changed_pixels=0)
     monkeypatch.setattr(pe, "apply_jobs", apply_jobs)
@@ -570,19 +570,35 @@ def test_fx_notes_reach_the_commit_and_the_verdict(github, clone, monkeypatch, t
             shutil.copy(old, f"{new_dir}/new.{ext}")
         with open(f"{new_dir}/new.psd", "ab") as fh:
             fh.write(b"\0")
-        return SimpleNamespace(psd_path=f"{new_dir}/new.psd", png_path=f"{new_dir}/new.png", edits=[SimpleNamespace(field="ability", old="a")],
-                               region=None, reparse={"card": {}, "validator": []}, fx=[], fx_notes=[note], parity={"ability": ok},
+        return SimpleNamespace(psd_path=f"{new_dir}/new.psd", png_path=f"{new_dir}/new.png",
+                               edits=[SimpleNamespace(field="ability", old="Live.", new="Die.")], region=None, reparse={"card": {}, "validator": []}, fx=[], fx_notes=[note], parity={"ability": ok},
                                rerender={"ability": ok}, flag_bytes=0, changed_pixels=1)
     monkeypatch.setattr(pe, "apply_jobs", apply_jobs)
     monkeypatch.setattr(pe, "artifacts", lambda *args: {})
     text, commits = cb.run()
     assert commits, text
-    assert f"- Mini Doomer: ability; {note}\n" in github.commits[commits[0]]["message"] + "\n"
-    assert "Mini Doomer" not in _edits_at(github)["cards"] and _verdict("Mini Doomer")["reason"] == f"ability; {note}"
+    said = f"ability 'Live.' -> 'Die.'; {note}"
+    assert f"- Mini Doomer: {said}\n" in github.commits[commits[0]]["message"] + "\n"
+    assert "Mini Doomer" not in _edits_at(github)["cards"] and _verdict("Mini Doomer")["reason"] == said
     assert text.count(note) == 1
     (baked,) = _records(tmp_path)[1]["landed"]                              # the changelog's baked event
-    assert baked == {"kind": "baked", "card": "Mini Doomer", "fields": ["ability"], "reason": f"ability; {note}",
+    assert baked == {"kind": "baked", "card": "Mini Doomer", "fields": ["ability"], "reason": said,
                      "pngs": [DOOMER[:len(DOOMER) - 4] + ".png"]}
+
+
+def test_an_ability_bake_says_its_words(monkeypatch):
+    """The words an ability edit changed, whole, read from the layer's own text (its breaks and icon spellings are no
+    change), and still there once a pool worker sent the card back."""
+    def said(old, new):
+        card = cb.Card("A", "a", {}, jobs={"ability": "the website's text"})
+        card.baked = SimpleNamespace(edits=[pe.Edit("ability", old, new, [], [], None)])
+        return cb._describe(cb._pooled(card))
+    monkeypatch.setattr(cb, "bake_card", lambda **kw: None)
+    old = "This ability cannot be copied.\x03(ENDT) Heal 2 HP to [dark:sticker] allies.\rAttacks hit all enemies on PF."
+    assert said(old, old.replace("on PF.", "on the PF.")) == "ability 'on PF.' -> 'on the PF.'"
+    assert said(old, "Every creature on the field loses its innate defense until the end of its next turn.") \
+        == "ability rewritten: 'Every creature on the field loses its innate defense until…'"
+    assert cb._describe(cb.Card("A", "a", {}, jobs={"ability": "x"})) == "ability"
 
 
 def test_transient_errors_write_no_verdict(github):
@@ -803,7 +819,8 @@ def test_parts_bake_deletes_skips_and_keeps_photoshop_work(github, clone):
     text, commits = cb.run()
     assert len(commits) == 1, text
     message = github.commits[commits[0]]["message"]
-    assert "- Miracle Matter: ability (3rd layer) 'heal 2 HP' -> 'heal 3 HP', 4th ability layer deleted; " in message, message
+    assert "- Miracle Matter: ability (3rd layer) 'Earth: 5/8/6/5 and heal 2 HP' -> 'Earth: 5/8/6/5 and heal 3 HP', " \
+        "4th ability layer deleted; " in message, message
     assert "Miracle Matter" not in _edits_at(github)["cards"]  # the parts and the derived ability are out
     verdict = _verdict("Miracle Matter")                    # the flags stay (on data)
     assert verdict["parts"] == {"1366": "skipped", "1367": "redundant", "1368": "baked", "417": "deleted", "99999": "skipped"}
