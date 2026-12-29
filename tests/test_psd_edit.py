@@ -2595,6 +2595,26 @@ def test_ink_checks_look_at_the_text_alone(clone, parser, chart, monkeypatch):
     assert len(seen) >= 4 and all(search(r"\(\d+ px", got) for got in seen)
 
 
+def test_an_ability_moves_across_to_keep_its_outline_on_the_card(clone, parser, chart):
+    """12-28: a comma typed into a status effect's line set off the card's centre (Paralyzed) cut its outline at the
+    card's side: the Ability moves across until it is on, at its size; undone with the px the verdict keeps, it is back
+    where the card maker put it. Letters off the card are set smaller where they stand, not moved (Burning)."""
+    fonts = str(clone / pe.FONTS_DIR)
+    psd = PSDImage.open(_card(clone, AFRAID)[0])
+    layer = pe.ability_layer(psd)
+    old, edge = layer.text, pe._stroke_reach(layer)
+    pe.nudge(layer, edge + 12 - pe._ink_extent(layer)[0], 0)
+    place = layer._data.transform
+    edit = pe.set_text_layer(psd, "ability", old.replace("affect", "affect,"), fonts, chart, "Afraid", parser)
+    x0, _, x1, _ = pe._ink_extent(layer)
+    assert edge and x0 == edge and x1 + edge <= psd.width and edit.fit == 1 and edit.moved > 0
+    assert layer._data.transform[4] == place[4] + edit.moved and pe.real_notes(edit.notes) == []
+    edit = pe.set_text_layer(psd, "ability", old, fonts, chart, "Afraid", parser, anchor=edit.moved)
+    assert edit.moved == 0 and layer._data.transform == pytest.approx(place)
+    edit = pe.set_text_layer(psd, "ability", old.replace("affect", "affect any"), fonts, chart, "Afraid", parser)
+    assert edit.fit < 1 and abs(edit.moved) <= edge and pe.real_notes(edit.notes) == []
+
+
 def test_an_ability_off_the_card_moves_up(clone, parser, chart, tmp_path, monkeypatch):
     """11-08: an added line no size fits (fit_below) ran off the card's bottom, unseen (46 cards). The Ability moves up
     until its last line ends where the old one did, TySh and raster together, through every gate (Krabby Patty's, no

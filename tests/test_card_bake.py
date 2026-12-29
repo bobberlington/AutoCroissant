@@ -311,8 +311,10 @@ def test_shared_bars_and_moved_titles_are_remembered():
     cb.remember(card, {**baked, cb.ABILITY_FITS: boxes})     # stacked Ability boxes
     assert card.ability_fits == {"417": [0.73, False, 0], "4066": [0.61, True, -13]}
     assert cb.refusal_verdict(replace(card, refusal=cb.Refusal("error", "x")))[cb.ABILITY_FITS] == card.ability_fits
-    cb.remember(card, {**baked, "psd": "99999999", cb.TITLE_FITS: parts, cb.ABILITY_FITS: boxes})
-    assert card.title_fits == {} and card.ability_fits == {}
+    cb.remember(card, {**baked, cb.ABILITY_MOVED: -6})     # an Ability moved across
+    assert card.ability_moved == cb.refusal_verdict(replace(card, refusal=cb.Refusal("error", "x")))[cb.ABILITY_MOVED] == -6
+    cb.remember(card, {**baked, "psd": "99999999", cb.TITLE_FITS: parts, cb.ABILITY_FITS: boxes, cb.ABILITY_MOVED: 6})
+    assert card.title_fits == {} and card.ability_fits == {} and card.ability_moved == 0
 
 
 def test_blob_gate(github):

@@ -363,6 +363,7 @@ class Edit:
     whole: bool = False     # the engine redrew every glyph (no splice, or it fell back): the lines it left laid out again
     lines: Optional[tuple] = None  # a plain layer spliced in place: the splice zone, the only pixels it changes
     lifted: int = 0         # px an Ability edit moved its layer up (lift; negative: down under the text above, fit_below)
+    moved: int = 0          # px an Ability stands across from where the card maker put it (outline_on; the verdict's)
     fit: float = 1.0        # an Ability's or title's scale against the card maker's size (fit_below, fit_title; the
                             # bake's verdict keeps it)
     risen: bool = False     # a stacked Ability box set smaller: its blank rows scaled too (fit_below)
@@ -426,6 +427,7 @@ class Baked:
     title_was: Optional[list] = None    # its Edit.was
     title_fits: Optional[dict] = None   # a split title's Edit.fits
     ability_fits: Optional[dict] = None     # the stacked Ability boxes' Edit.fits
+    ability_moved: Optional[int] = None     # the Ability's Edit.moved (None: no Ability edit)
 
 
 # ========================
@@ -6206,6 +6208,31 @@ def _back_on_dx(psd: PSDImage, layer) -> int:
     return edge - x0 if x0 < edge else psd.width - edge - x1
 
 
+def outline_on(psd: PSDImage, layer, old: Optional[tuple], check) -> int:
+    """
+    An Ability at the size fit_below left it, its letters on the card and their outline off a side the old text's cleared
+    (old: its _ink_extent), moved across until the outline is on too: at most the outline's width, never in place of a
+    smaller size (moved on at its size, Burning's "3 DMG/turn" ran 150 px onto the art). Not when both are wider than the
+    card or it would print over more of the design (check: fit_below's), nor a layer that clips, is clipped to or masked.
+
+    Returns:
+        The px moved (0: not moved)
+    """
+    now, edge = _ink_extent(layer), _stroke_reach(layer)
+    if now is None or old is None or layer.clipping or _clip_chain(layer) or layer.has_mask() or layer.has_vector_mask():
+        return 0
+    left, right = now[0] - edge, psd.width - edge - now[2]
+    cut = left < 0 <= old[0] - edge or right < 0 <= psd.width - edge - old[2]
+    if not cut or left + right < 0 or now[0] < 0 or now[2] > psd.width:
+        return 0
+    dx, printed = -left if left < 0 else right, _over_px(check())
+    nudge(layer, dx, 0)
+    if _over_px(check()) > printed:
+        nudge(layer, -dx, 0)
+        return 0
+    return dx
+
+
 def _ink_extent(layer) -> Optional[tuple]:
     """The canvas box of the layer's ink (past INK_ALPHA); None without any."""
     alpha = _alpha(layer)
@@ -6398,15 +6425,16 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
             ink past the old text not told (the Ability's is)
         area: An added Ability's box (add_ability, canvas px): the text fits it (fit_below), its ink past it is told;
             nothing was printed before (its placeholder is no old text)
-        anchor: px an earlier bake moved this title to keep it on the card (R4, its verdict): moved back first, so a
-            shorter title sits where the card maker put it and a move is always counted from there
+        anchor: px an earlier bake moved this title or Ability to keep it on the card (R4, outline_on; its verdict):
+            moved back first, so a shorter text sits where the card maker put it and a move is always counted from there
         up: A copy's: px its Ability moved up (lift), which it follows
         fit: The scale an earlier bake set this Ability or title at (fit_below, fit_title; its verdict): its runs go
             back to the card maker's size first, so a text that fits there prints at it again (Edit.fit: the scale it
             prints at now); an Ability copy's: that scale over the one its Ability prints at now, which it takes too
         stacked: One of the card's several Ability boxes (set_parts): fit_below's
         clear: A title (or part of one) that newly reaches a star or header type icon is set smaller until it clears
-            them (fit_title), else told; False: one with copies (they would have to follow): told only
+            them (fit_title), else told; False: one with copies (they would have to follow): told only, and such an
+            Ability never moved across (outline_on)
         was: With a title's fit under 1: the card maker's title boxes that earlier bake kept (Edit.was), whose icons
             stay left out (the text at the card maker's size is not the card maker's text)
         risen: With a stacked box's fit: that bake scaled its blank rows too (Edit.risen)
@@ -6581,6 +6609,8 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
         room = np.zeros_like(room)
         room[y0:y1, x0:x1, 3] = 255
     off_before = _ink_off_canvas(layer, psd.width, psd.height)
+    slides = which == "ability" and clear and area is None and not (copy or stacked or off_before)
+    extent, slid = _ink_extent(layer) if slides else None, 0     # slid: px outline_on moved it from there
     printed, old_runs = printed_letters(layer), list(zip(_run_fonts(layer), _sigs(layer)))   # glyph_fonts': the card's own fonts
     splice_text(layer, text, parts)
     glyphs = {i for a, b in drawn for i in range(a, b)}
@@ -6645,9 +6675,10 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
     faces = list(dict.fromkeys(faces + [font for _, font in picked]))   # a typed letter its font can't draw (D15)
 
     def draw():
-        if bend:
-            return arc_rasterize(layer, fonts, bend, shift)
-        return layer.rasterize(fonts=fonts, keep=before)
+        nudge(layer, -slid, 0)                  # in its old place: the splice keeps its pixels
+        report = arc_rasterize(layer, fonts, bend, shift) if bend else layer.rasterize(fonts=fonts, keep=before)
+        nudge(layer, slid, 0)
+        return report
     seen = {}
 
     def check() -> Optional[str]:               # kept until the layer's pixels or a layer's box or visibility change
@@ -6676,6 +6707,9 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
     grown = hold_lines(layer, fonts, undrawn=True)
     if grown:                                   # every line drawn first, so none is lost
         report = draw()
+    if slides and anchor:                       # from the card maker's place
+        slid = -anchor
+        nudge(layer, slid, 0)
     if which == "ability" and not copy:         # onto the design below or off the canvas: smaller (the preview's fit)
         scale, again, up, rose = fit_below(psd, layer, room, fonts, draw, off_before, check, stacked)
         fitted = base * scale
@@ -6687,6 +6721,8 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
         elif base < 1:                          # tabs: at the size that bake left it
             rose, up = risen, lifted + up
         report = again or report
+        if slides:                              # at the size it prints, its outline on the card
+            slid += outline_on(psd, layer, extent, check)
     elif up:
         nudge(layer, 0, -up)
     loose = sorted(name for name, (how, _) in report.fonts.items() if how not in OK_FONTS)
@@ -6697,8 +6733,7 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
         flag("font", f"{which}: {''.join(dict.fromkeys(boxes))!r} has no glyph in its font (drawn as a box)")
     if "monochrome_emoji" in report.warnings and not _overlaid(layer):    # an SVG colour glyph the fork draws in one colour
         flag("font", f"{which}: colour glyphs (the icon font) drawn in one colour")
-    anchor = anchor if which == "name" else 0
-    if anchor:                                  # where the card maker put it, before an earlier bake's move
+    if anchor and which == "name":              # where the card maker put it, before an earlier bake's move
         nudge(layer, -anchor, 0)
     icons = _clear_icons(psd, layer, parser, card, was) if title else []
     shrink, redrawn, over = fit_title(psd, layer, icons, fonts, draw, off_before) if icons and titled \
@@ -6707,12 +6742,12 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
         shrink, redrawn, over = fit_title(psd, layer, icons, fonts, draw, off_before, moving=True)
     if redrawn is not None:                     # over a star or type icon: smaller about its anchor (fit, then R4)
         report, fitted = redrawn, shrink
-    moved = back_on(psd, layer) if which == "name" and not off_before else 0
+    moved = anchor + slid if which == "ability" else 0 if off_before else back_on(psd, layer)
     if icons and not titled:                    # copies: as drawn, told
         over = _reached(layer, icons)
     if moved:                                   # a title running off the card shifts back on (R4, owner 2026-10-26)
-        flags.append(f"overflow: name: moved {moved:+d} px to stay on the card")
-    elif anchor:
+        flags.append(f"overflow: {which}: moved {moved:+d} px to stay on the card")
+    elif anchor and which == "name":
         flags.append(f"name: back where the card maker put it ({-anchor:+d} px)")
     boxed = grown + hold_lines(layer, fonts)
     if boxed:                                   # else Photoshop hides its last line when it lays it out again (soft)
@@ -6766,7 +6801,7 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
                          for plan in plans if plan.layer is fx and plan.paint is not None},
                 restyled=[(_record_index(fx), blocks) for fx, blocks in restyled],
                 fx_names=fx_names, notes=notes + flags, held=held, fonts=faces,
-                whole=spliced is None or bool(spliced.fallback), lifted=up,
+                whole=spliced is None or bool(spliced.fallback), lifted=up, moved=moved if which == "ability" else 0,
                 lines=lines, boxed=bool(boxed), fit=fitted, risen=rose,
                 was=[list(map(int, box)) for box in was] if titled and fitted < 1 else None)
 
@@ -12716,7 +12751,7 @@ def apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict,
                psd: Optional[PSDImage] = None, view: Optional[int] = None, template: Optional[tuple] = None,
                ability_from: Optional[tuple] = None, title_anchor: int = 0, ability_fit: float = 1.0,
                color_view: Optional[int] = None, title_fit: float = 1.0, title_was: Optional[list] = None,
-               title_fits: Optional[dict] = None, ability_fits: Optional[dict] = None) -> Baked:
+               title_fits: Optional[dict] = None, ability_fits: Optional[dict] = None, ability_moved: int = 0) -> Baked:
     """
     _apply_jobs, as picture `view` of a card with variant tags shows it (variant_view(): its edits, renders, merge
     onto that picture's PNG png_path and its content gates; parsed is that picture's parse), the saved PSD keeping its
@@ -12724,15 +12759,15 @@ def apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict,
     a card into its "N Stars" folder: its re-parse reads the stars there). ability_from: set_parts' (a "+ability" job).
     title_anchor: set_text_layer's anchor for a name job or the one title box of a parts job. ability_fit: its fit for
     an ability job or the one ability box of a parts job; title_fit, title_was: for the title's (set_text_layer's fit,
-    was); title_fits, ability_fits: set_parts' (a split title's parts, the stacked Ability boxes). color_view:
-    set_colors' (a picture page's colours).
+    was); title_fits, ability_fits: set_parts' (a split title's parts, the stacked Ability boxes). ability_moved: the
+    anchor of the one Ability. color_view: set_colors' (a picture page's colours).
     """
     hold = ExitStack()
     try:
         with _files_seen(parser) as files:
             return _apply_jobs(psd_path, png_path, rel, jobs, parsed, parser, out_dir, fonts_dir, chart, types_dir, psd,
                                view, hold, template, ability_from, title_anchor, files, ability_fit, color_view,
-                               title_fit, title_was, title_fits, ability_fits)
+                               title_fit, title_was, title_fits, ability_fits, ability_moved)
     finally:
         hold.close()
 
@@ -12757,7 +12792,7 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
                 ability_from: Optional[tuple] = None, title_anchor: int = 0, files: Optional[dict] = None,
                 ability_fit: float = 1.0, color_view: Optional[int] = None, title_fit: float = 1.0,
                 title_was: Optional[list] = None, title_fits: Optional[dict] = None,
-                ability_fits: Optional[dict] = None) -> Baked:
+                ability_fits: Optional[dict] = None, ability_moved: int = 0) -> Baked:
     """
     Apply a card's jobs, render the changed region, delta-merge the PNG, save (stripped: save_psd) and run every gate.
 
@@ -12844,19 +12879,20 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
             if len(found) != 1:
                 raise Refused("unsupported-card", f"{len(found)} ability layers: edit each box on the website")
             edits += set_parts(new, {str(found[0]["id"]): {"text": value}}, record, fonts_dir, chart, _card_name(parsed),
-                               parser, old, fit=ability_fit, ability_fits=ability_fits)     # boxes: its box (§3)
+                               parser, old, fit=ability_fit, ability_fits=ability_fits,     # boxes: its box (§3)
+                               ability_moved=ability_moved)
         elif name == "name" and placed:         # a smart object's title (Gust of Wind's, its Motion Blur kept)
             edits.append(set_placed_title(new, placed, value, fonts_dir, rel, parser))
         elif name in TEXT_FIELDS:
             edits.append(set_text_layer(new, name, value, fonts_dir, chart, _card_name(parsed), parser,
-                                        old, anchor=title_anchor if name == "name" else 0,
+                                        old, anchor=title_anchor if name == "name" else ability_moved,
                                         fit=ability_fit if name == "ability" else title_fit,
                                         was=title_was if name == "name" else None))
         elif name == "parts":                   # one box per layer (PARTS_EDITOR.md §4.4-4.6)
             record = card_parts(old, rel, _card_name(parsed), parser)
             edits += set_parts(new, value, record, fonts_dir, chart, _card_name(parsed), parser, old,
                                ability_from, rel, title_anchor, ability_fit, title_fit, title_was, title_fits,
-                               ability_fits)
+                               ability_fits, ability_moved)
         elif name == "colors":                  # last: on the text the edits above set
             edits.append(set_colors(new, value, fonts_dir, _card_name(parsed), chart, color_view))
         else:
@@ -12985,7 +13021,8 @@ def _apply_jobs(psd_path: str, png_path: str, rel: str, jobs: dict, parsed: dict
                  next((edit.fit for edit in edits if edit.field == "name"), None),
                  next((edit.was for edit in edits if edit.field == "name"), None),
                  next((edit.fits for edit in edits if edit.field == "name"), None),
-                 next((edit.fits for edit in edits if edit.field == "ability"), None))
+                 next((edit.fits for edit in edits if edit.field == "ability"), None),
+                 next((edit.moved for edit in edits if edit.field == "ability"), None))
 
 
 # ========================
@@ -13262,7 +13299,7 @@ def set_parts(psd: PSDImage, jobs: dict, record: dict, fonts_dir: str, chart: Op
               parser: Optional[PSDParser] = None, original: Optional[PSDImage] = None,
               ability_from: Optional[tuple] = None, rel: str = "", anchor: int = 0, fit: float = 1.0,
               title_fit: float = 1.0, title_was: Optional[list] = None, title_fits: Optional[dict] = None,
-              ability_fits: Optional[dict] = None) -> list:
+              ability_fits: Optional[dict] = None, ability_moved: int = 0) -> list:
     """
     Bake a card's part jobs (plan_parts) on the open card (§4.4-4.6): the deletions first (remove_layer: the layer, its
     visible FX layers and copies, its story), then each ability part and title part set as one text
@@ -13282,6 +13319,7 @@ def set_parts(psd: PSDImage, jobs: dict, record: dict, fonts_dir: str, chart: Op
         title_was: set_text_layer's was, for that title box
         title_fits: {layer id: [fit, was]}: likewise for a split title's parts (Edit.fits)
         ability_fits: {layer id: [fit, risen, lifted]}: likewise for the stacked Ability boxes, or the one left of them
+        ability_moved: anchor, for the card's one ability box
 
     Returns:
         One Edit per field ("ability" then "name"), then the added ability's; raises Refused as set_text_layer does
@@ -13340,7 +13378,7 @@ def set_parts(psd: PSDImage, jobs: dict, record: dict, fonts_dir: str, chart: Op
                 fit_was, risen, lifted = (ability_fits or {}).get(key) or (1.0, False, 0)
             edit = set_text_layer(psd, which, raw, fonts_dir, chart if kind == "ability" else None, card, parser,
                                   original, layer=layer,
-                                  anchor=anchor if kind == "title" and alone else 0,
+                                  anchor=(anchor if kind == "title" else ability_moved) if alone else 0,
                                   fit=fit_was, stacked=kind == "ability" and not alone, clear=not copies,
                                   was=part_was if kind == "title" else None, risen=risen, lifted=lifted)
             edit.story = first_story(layer)
@@ -13394,6 +13432,7 @@ def set_parts(psd: PSDImage, jobs: dict, record: dict, fonts_dir: str, chart: Op
         if alone:                               # the one box's (deleted: none)
             out[-1].fit = next((edit.fit for _, edit, copy in edits if not copy), 1.0)
             out[-1].was = next((edit.was for _, edit, copy in edits if not copy), None)
+            out[-1].moved = next((edit.moved for _, edit, copy in edits if not copy), 0)
         else:                                   # each part's
             out[-1].fits = {str(layer.layer_id): [edit.fit, edit.was] if kind == "title" else
                             [edit.fit, edit.risen, edit.lifted] for layer, edit, copy in edits
