@@ -260,6 +260,14 @@ Part of `autocroissant-failure-archaeology`; index and scope: `../SKILL.md`.
   `LINE_INK` (75% of 15+ letters) gives typed text that colour, else `body_fill` (Toriel's purple last line took its pink;
   52 lines on 42 cards; Binge Eater's 54% line unchanged); the mock-up's `bakeInk` mirrors it. Colours count by 8-bit
   value (`_hex`, the mock-up's): Yin Yarn's tan, stored as float variants, held 61% by exact fill and 85% seen.
+  Widened 2026-12-28: a word typed after "+4 DEF" sits after its space, which is mostly the plain run's, so it counted as
+  typed inside that run and took the blue (61 of 131 such places, 49 cards: Stalwart Shell, Kel, Frog); the line's own
+  colour now, where it has one. The mock-up reads the layer's own runs, blanks too (`layerInk`), not cards.json `ink`.
+  First build rejected: psd_details' `_runs` joins a blank with a run of its own to the word before, so the mock-up
+  called "+1 DEF| +1.5 ATK" typed inside the blue (Shield of the Guilty; 8 cards got worse); after an accent word it
+  takes the body's there now, as before. And "cabbage" made "cabbages" lost the word's colour: letters typed onto a
+  word (`TYPED_ON`) take it, bake and mock-up. Left: a line with no colour of its own whose space is the coloured
+  word's (Mom's Knife) bakes the word's, the mock-up shows the body's (exact only with the blanks' runs in the record).
 
 ### 10.35 The ring badge rollout: lessons (2026-11-04/05)
 

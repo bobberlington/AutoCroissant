@@ -116,6 +116,7 @@ LAYERED = ("sticker", "no") + GLOWS    # variants drawn as overlapping glyphs in
 SHOWN_PLAIN = r"(?::(?:%s))?" % "|".join(TEXT_COLOURED + GLOWS)   # variants the website shows plain ([light:tint]: [light])
 LETTER = re_compile(r"[A-Za-z]")                   # status_spans' word boundary
 LINE_INK = (15, 0.75)       # edit_styles: a line's own colour holds this many of its letters and this share
+TYPED_ON = re_compile(r"[^\W_]|[./]\d|['\u2019][^\W_]|%")   # edit_styles: typed onto a word ("s", ".5", "'s", "%")
 PLAIN_MARKS = {"\u2014": "-", "\u2013": "-", "\u2026": "...", "\u201c": '"', "\u201d": '"'}   # typed: plain where its
 #   font has no glyph for it (owner D13, 2026-11-15)
 MGP_FONT = "MyriadPro-Regular"  # glyph_fonts' last pick: Photoshop 2023's Missing Glyph Protection stand-in
@@ -2120,7 +2121,7 @@ def splice_text(layer, text: str, parts: list) -> None:
     layer.set_text(text)           # nothing left but a stale story to bring along
 
 
-def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = ()) -> list:
+def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = (), new: str = "") -> list:
     """
     The style of each changed part (edit_parts) of an ability edit, from the old text: a part replacing text takes the
     commonest fill of what it replaces outside status words and blanks; one replacing only icon-font ink (a badge or
@@ -2131,9 +2132,11 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = ()) ->
     red "1T3 Empowered"), else its line's commonest fill, its paragraph's, the text's; its fill the line's commonest
     when it holds LINE_INK of the line's letters, else the body's (body_fill), when typed between two runs or at a
     line's end in a line of several colours, counted by 8-bit colour as the mock-up's (Binge Eater's ", 1T" after "SPD"
-    took the olive; on Toriel's purple last line it took the pink first line's). A kept status word's characters take
-    that too: the edit resets status words, set_text_layer giving the new text's their swatch after. A paragraph the
-    edit moved (moves: text_align.moves) takes its own old colours, letter for letter where it kept them, else its
+    took the olive; on Toriel's purple last line it took the pink first line's); beside a coloured word but inside the
+    plain run (its space: Stalwart Shell's "+4 DEF| until") the line's own too, where it has one. Letters typed onto a
+    word (TYPED_ON: "cabbage" made "cabbages") take that word's look. A kept status word's characters take the
+    neighbour's too: the edit resets status words, set_text_layer giving the new text's their swatch after. A paragraph
+    the edit moved (moves: text_align.moves) takes its own old colours, letter for letter where it kept them, else its
     commonest (a line moved up no longer takes the colour of the line it lands under). Before set_text.
 
     Args:
@@ -2141,6 +2144,7 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = ()) ->
         parts: edit_parts()
         chart: status_fills(), or None
         moves: text_align.moves() of the old and new text
+        new: The new text
 
     Returns:
         [(new start, new end, RGB 0..1 or None, the source's STYLE_KEYS or None when it is a badge character)]; a
@@ -2177,18 +2181,20 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = ()) ->
     def typed(lo: int, hi: int) -> Optional[tuple]:
         """Text typed between two runs, or at a line's end, of a line in several 8-bit colours: the line's own colour
         where one holds LINE_INK of its letters (Toriel's purple last line), else the body fill, not the coloured word
-        beside it (Binge Eater's ", 1T" after its olive "SPD"); typed inside a run: that run's."""
+        beside it (Binge Eater's ", 1T" after its olive "SPD"); typed inside a run: None (near's), but the line's own
+        where the letters on either side differ in colour (Abbi's "1 ATK| permanently": the space after is plain)."""
         inside = 0 < lo and hi < len(old) and old[lo - 1] not in "\r\x03" and old[hi] not in "\r\x03" \
             and runs[lo - 1] == runs[hi]
         top = max(old.rfind("\r", 0, lo), old.rfind("\x03", 0, lo)) + 1
         bottom = min([j for j in (old.find("\r", hi), old.find("\x03", hi)) if j >= 0] or [len(old)])
         letters = [j for j in range(top, bottom) if source(j)]
         line = Counter(_hex(fills[j]) for j in letters)     # 8-bit, as the mock-up's (Yin Yarn's tan in float variants)
-        if inside or len(line) < 2:
+        beside = {_hex(fills[j]) for j in [j for j in letters if j < lo][-1:] + [j for j in letters if j >= hi][:1]}
+        if len(line) < 2 or inside and len(beside) < 2:
             return None
         ink, n = line.most_common(1)[0]
         if n < LINE_INK[0] or n < LINE_INK[1] * len(letters):
-            return body
+            return None if inside else body
         return Counter(fills[j] for j in letters if _hex(fills[j]) == ink).most_common(1)[0][0]
 
     out = []
@@ -2198,6 +2204,9 @@ def edit_styles(layer, parts: list, chart: Optional[dict], moves: tuple = ()) ->
         elif b1 > b0:
             i = next((commonest(found, a0) for icon in (False, True)
                       for found in [[i for i in range(a0, a1) if source(i, icon)]] if found), None)
+            if i is None and a0 and b0 and old[a0 - 1] == new[b0 - 1] and old[a0 - 1].isalnum() and source(a0 - 1) \
+                    and TYPED_ON.match(new, b0, b1):    # not a line typed under it
+                i = a0 - 1
             spans = [(b0, b1, i, None) if i is not None else (b0, b1, near(a0, a1), typed(a0, a1))]
         else:
             spans = []
@@ -5467,8 +5476,8 @@ def plain_typed(layer, which: Optional[str], old_text: str, text: str, fonts_dir
                 continue
             face = next((like["Font"] for lo, hi, like, _ in heads if lo <= i < hi), font)
             if face.lower().startswith(ICON_FONT_PREFIX):     # set in the letters' style after (the last one wins)
-                likes = likes or (edit_styles(layer, parts, chart, text_moves(old_text, text)) if which == "ability"
-                                  else title_styles(layer, parts) if which == "name" else [])
+                likes = likes or (edit_styles(layer, parts, chart, text_moves(old_text, text), text)
+                                  if which == "ability" else title_styles(layer, parts) if which == "name" else [])
                 face = next((like["Font"] for s, e, _, like in reversed(likes) if s <= i < e and like
                              and like.get("Font")), face)
             if _lacks(fonts, face, text[i]):
@@ -6564,7 +6573,7 @@ def set_text_layer(psd: PSDImage, which: str, text: str, fonts_dir: str, chart: 
             if styled or old_fx:
                 engine = _fx_engine()
     parts = edit_parts(old_text, text, start, end)
-    styles = edit_styles(layer, parts, chart, text_moves(old_text, text)) if which == "ability" else []
+    styles = edit_styles(layer, parts, chart, text_moves(old_text, text), text) if which == "ability" else []
     heads = header_looks(layer, parts, text, chart) if which == "ability" else []
     restyle = title_styles(layer, parts) if which == "name" else []
     changed = [(b0, b1) for _, _, b0, b1, same in parts if not same and b1 > b0]

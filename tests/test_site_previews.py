@@ -436,6 +436,20 @@ out([m.oneColour(rec, at, undefined, { layer: at, effects: [] }), m.oneColour(re
     assert out == [False, True, True, True, True]
 
 
+def test_a_layers_own_colours_whatever_the_cards_text(tmp_path):
+    """A layer's text the card's lacks (Metal General's, a space or a break apart) lost every colour on an edit; a title's
+    typed letters take the character's before them, a replaced one's its own (you Sputnik!'s "s" printed blue, drawn
+    white)."""
+    out = node(tmp_path, """
+const ink = (field, t, now) => { const old = t.text.trim(), l = m.baseInk({ [field]: old.replace("\\n", " ") }, field, now, old, null, null, m.layerInk({ text: [t] }, t, old));
+  return [...now].map((_, k) => t.colors.indexOf(l?.find(r => r.start <= k && k < r.end)?.color)).join(""); };
+const a = { layer: "Text/Ability", text: "\\ngain +2 ATK\\nand all", colors: ["#6096c5", "#ff0000"], runs: [[0, 6, 0], [6, 12, 1], [12, 20, 0]] };
+const n = { layer: "Text/Name", text: "you Sputnik!", colors: ["#ffffff", "#3874dc"], runs: [[0, 4, 0], [4, 11, 1], [11, 12, 0]] };
+const over = m.layerInk({ text: [n], effects: { "Text/Name": ["ColorOverlay"] } }, n, n.text);
+out([ink("ability", a, "gain +3 ATK\\nand all"), ink("name", n, "you Sputniks!"), ink("name", n, "you Sputnik?"), over]);""")
+    assert out == ["0000011111100000000", "0000111111110", "000011111110", None]
+
+
 def test_an_icon_swap_keeps_the_line_at_the_glyphs_shape(tmp_path):
     """A typed icon steps as its stoogedings glyph (its picture's width over height, 1 em tall or 1.4 wide, 0.04 em each
     side); one icon for another is spliced alone at the old icon's size (its pen step, or its ink where tracking spaces

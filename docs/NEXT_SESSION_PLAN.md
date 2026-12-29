@@ -20,11 +20,9 @@ topic file when its subject comes up, not before.
 3. **The open tasks below**, beside the rounds where their ground doesn't clash.
 
 - Seeds from the 11-22 notes: the first maker guarded push after TC cbd4bb1d (see Waiting on events); x3's website
-  half (the editor's series "PSD value" vs what a revert restores; x3's parser half landed); the text-colour
-  boundaries where the bake and the mock-up still differ (Chris & Jordi, Pix, Grimmchild; report, Watch items); two
-  linked-picture updates Card sync still refuses with the "could not draw it again" note (Retro Kirby's Mosaic at 2x
-  above the canvas: needs a Photoshop oracle; warps under a trim: Elemental World x2, Mol D Truffy; fork lane only if
-  the owner asks).
+  half (the editor's series "PSD value" vs what a revert restores; x3's parser half landed); two linked-picture
+  updates Card sync still refuses with the "could not draw it again" note (Retro Kirby's Mosaic at 2x above the canvas:
+  needs a Photoshop oracle; warps under a trim: Elemental World x2, Mol D Truffy; fork lane only if the owner asks).
 
 ## Open tasks
 
@@ -39,9 +37,6 @@ topic file when its subject comes up, not before.
       change (there before 11-22).
 - [ ] Fork-r9-4 kept setup.py's `use_limited_api` on 3.13+ (deliberate, the build identical).
 - [ ] r8-2's mock-up on Martlet Prime: the larger line runs close to or just over its space (the skeptic: no blocker).
-- [ ] Text colours at a boundary, the bake vs the mock-up (on main before actbake s3): Chris & Jordi 'DEF| lost' (bake
-      #1b32bd, mock-up #4381f8), Pix 'Marked For Life| until' (wraps differently too), Grimmchild '+2 ATK| to parent'
-      (bake pink, mock-up red).
 - [ ] x3's limit: a new card in a folder whose cards share one series takes it even from a related game (1 of 302:
       Godskin Noble would get Dark Souls III); the editor's reset label shows the folder name lowercased.
 - [ ] Rulebook search: 'alot' suggests 'slot'; a card's name there draws an unrelated "Did you mean" (Frog -> 'from').

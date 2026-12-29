@@ -6,6 +6,7 @@ site's own word colours (owner 2026-11-11): textcolor.js wordColors and build_si
 """
 import importlib.util
 import json
+import re
 from pathlib import Path
 from subprocess import run as run_process
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from PIL import Image
 from psd_tools import PSDImage
 
 import commands.psd_edit as pe
+from commands import psd_details
 from commands.card_bake import psd_fields, rewrite_entry
 from commands.card_edits import ORDER, CardEdits, color_text, dump_edits
 from conftest import CLONE, SITE_SRC
@@ -173,6 +175,53 @@ WORDS = ["Inflict 2T Burning. burning foes take +1 DEF, -1 SPD, \u22121 HP and 0
 LINKED = "Deploy a Burning Ring. Inflict 2T Burning."   # a status word in another card's name stays plain
 LINK_CARDS = [{"id": "burning", "name": "Burning", "type": "debuff"}, {"id": "burning-ring", "name": "Burning Ring", "type": "item"}]
 REAL = json.loads((Path(__file__).resolve().parent / "fixtures" / "palette_texts.json").read_text(encoding="utf-8"))
+
+
+def test_words_typed_beside_a_coloured_word_take_the_lines_colour(tmp_path, monkeypatch):
+    """Words typed after a line's "+4 DEF" take the line's own colour whichever run the space is in (in the plain one,
+    Stalwart Shell's "and +1 ATK" printed in the blue); inside the coloured words theirs; in a line with no colour of its
+    own, the space plain, the word's, a space with a run of its own the body's (Shield of the Guilty); letters typed onto
+    a word its colour. The mock-up as the bake, from the runs the card data has (a blank run joins the one before)."""
+    white, blue, red, grey, body = "#ffffff", "#2443ff", "#ff0000", "#868686", "#f59000"
+    plain = [("each time ", white), ("+4 DEF", blue), (" until after 3 slots", white)]
+    cases = [(plain, "DEF ", "and SPD ", [white] * 2),
+             ([("each time ", white), ("+4 DEF ", blue), ("until after 3 slots", white)], "DEF ", "and SPD ", [white] * 2),
+             (plain, "+4 ", "and SPD ", [blue] * 2),
+             ([("a creature that was hit", white), ("\n", white), ("hp ", grey), ("+4 DEF", blue), (" now", grey)],
+              "DEF ", "and SPD ", [blue] * 2),
+             ([("+1 DEF", blue), (" ", grey), ("+1.5 ATK", red), ("\n", body), ("it takes more damage", body)],
+              "DEF ", "and SPD ", [body] * 2),
+             (plain, "DEF", "s", [blue]), (plain, "+4", ".5", [blue]), (plain, "DEF", ",", [white]),
+             ([("each time ", white), ("+4 DEF ", blue), ("until after 3 slots", white)], "DEF", "s", [blue])]
+    rgb = lambda c: tuple(int(c[k:k + 2], 16) / 255 for k in (1, 3, 5))
+    jobs, bake = [], []
+    for pieces, after, words, _ in cases:
+        old = "".join(text for text, _ in pieces)
+        now, at = old.replace(after, after + words, 1), old.index(after) + len(after)
+        where = [at + m.start() for m in re.finditer(r"\S+", words)]
+        per = [(rgb(c), run) for run, (text, c) in enumerate(pieces) for _ in text]
+        monkeypatch.setattr(pe, "_char_styles", lambda layer, per=per: (
+            [fill for fill, _ in per], [False] * len(per), [{}] * len(per), [run for _, run in per]))
+        monkeypatch.setattr(pe, "body_fill", lambda layer, chart: rgb(body if body in dict(map(reversed, pieces)) else white))
+        text, typed = old.replace("\n", "\r"), now.replace("\n", "\r")
+        styles = pe.edit_styles(SimpleNamespace(text=text), pe.edit_parts(text, typed, *pe._edit_range(text, typed, True)),
+                                None, (), typed)
+        bake.append([{pe._hex(fill) for a, b, fill, _ in styles if a <= k < b} for k in where])
+        ends = [sum(len(t) for t, _ in pieces[:k]) for k in range(len(pieces) + 1)]
+        colors = list(dict.fromkeys(c for _, c in pieces))
+        runs = psd_details._runs([(ends[k], ends[k + 1], rgb(c)) for k, (_, c) in enumerate(pieces)], old,
+                                 range(len(old) + 1), colors)
+        jobs.append({"old": old, "now": now, "where": where, "t": {"layer": "Text/Ability", "text": old, "colors": colors, "runs": runs}})
+    script = tmp_path / "ink.mjs"
+    script.write_text(f"""const M = await import({json.dumps((ASSETS / 'mockup.js').as_uri())});
+process.stdout.write(JSON.stringify({json.dumps(jobs)}.map(({{ old, now, where, t }}) => {{
+  const ink = M.baseInk({{}}, "ability", now, old, null, null, M.layerInk({{ text: [t] }}, t, old));
+  return where.map(k => ink.find(r => r.start <= k && k < r.end)?.color); }})));
+""", encoding="utf-8")
+    done = run_process(["node", str(script)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    want = [colours for *_, colours in cases]
+    assert bake == [[{c} for c in colours] for colours in want] and json.loads(done.stdout) == want
 
 
 def test_site_words_agree_with_tts(tmp_path):
