@@ -914,6 +914,52 @@ def test_a_miss_on_a_cards_name_points_to_it(monkeypatch):
     assert [kw["content"] for kw in sent[1:]] == [f"No rulebook lines match '{t}'." for t in ("panda", "pandeity", "enfeeble")]
 
 
+def test_a_word_of_the_terms_index_gets_its_meaning(monkeypatch):
+    """cards.json's `terms`: a term or a spelling of it has its words and section's button before /query_rulebook's lines when
+    they lack that section, and in place of /query's guess, never of a card's own name; no `terms`: the replies as before."""
+    import commands.utils as utils
+    from pandas import DataFrame
+    from types import SimpleNamespace
+    site = {"cards": []}
+    monkeypatch.setattr(qc, "get", lambda url, **kw: SimpleNamespace(status_code=200, headers={}, raise_for_status=lambda: None, json=lambda: site))
+    monkeypatch.setattr(cm.stats_db, "stats", {})
+    book = [{"id": "damage-types", "num": "21", "title": "Damage Types", "text": "Damage Types\nLIFE STEAL\nHeals.\nTRUE DAMAGE\nIgnores DEF.",
+             "sections": [[1, 3, "LIFE STEAL", "life-steal"], [3, 5, "TRUE DAMAGE", "true-damage"]]},
+            {"id": "items", "num": "13", "title": "Items", "text": "Items\nThe equip has lifesteal.", "sections": []}]
+    monkeypatch.setattr(cm.stats_db, "rulebook", book)
+    repo = qc.CardRepository()
+    for path in ("Debuffs/Regret.png", "Items/Overkill.png"):
+        repo._add_file_to_registry(path)
+    repo.card_keys = list(repo.git_files)
+    repo.rulebook_dff = DataFrame({"ability": [c["text"] for c in book], "title": [c["title"] for c in book],
+                                   "sections": [c["sections"] for c in book]}, index=["21. Damage Types", "13. Items"])
+    monkeypatch.setattr(qc, "card_repo", repo)
+
+    def replies():
+        repo._populate_site_ids()
+        for text in ("lifesteal", "True-DMG", "life steal", "gone"):
+            qc.query_rulebook(utils.make_simple_fake_interaction(1), text)
+        for text in ("redirect", "true dmg", "overkill"):
+            qc.query_name(utils.make_simple_fake_interaction(1), text)
+        sent = [(kw["content"], [url.split("#")[-1] for _, url in kw.get("links") or []]) for _, kw in utils.dispatch_queue]
+        utils.dispatch_queue.clear()
+        return sent
+    before = replies()
+    assert before[1][0] == "No rulebook lines match 'True-DMG'." and before[5][0] == "No card found!"
+    assert before[4][0].startswith("Closest match: **Regret**")
+    site["terms"] = {"Life steal": {"x": "Heals.", "see": "damage-types/life-steal", "also": ["lifesteal"]},
+                     "True damage": {"x": "Ignores DEF.", "see": "damage-types/true-damage", "also": ["True DMG"]},
+                     "Redirect": {"x": "- A new_target.\n- Its choice.", "text": "- A new_target.\n- Its choice."},
+                     "Overkill": {"x": "Extra.", "text": "Extra."}, "Gone": {"x": "", "see": "items/gone"}}
+    after = replies()
+    true = "**True damage** (terms index): Ignores DEF."
+    assert after[0] == ("**Life steal** (terms index): Heals.\n\n" + before[0][0], ["/rules/damage-types/life-steal", *before[0][1]])
+    assert after[1] == (f"{true}\n\n{before[1][0]}", ["/rules/damage-types/true-damage", *before[1][1]])
+    assert after[4] == ("**Redirect** (terms index):\n- A new\\_target.\n- Its choice.", ["/terms/Redirect"])
+    assert after[5] == (true, ["/rules/damage-types/true-damage"])
+    assert [after[i] for i in (2, 3, 6)] == [before[i] for i in (2, 3, 6)]
+
+
 def test_ban_list(monkeypatch):
     """The website's ban list: a section after the chapters (its own link), a banned card's line (a duplicate's too)."""
     import commands.utils as utils

@@ -75,6 +75,19 @@ return [{json.dumps(TEXTS)}.map(s => terms.termSpans(s, ix).map(([a, b, n]) => [
     assert out["terms"] == {"Multi-hit": "Hits fire often."} and out["cards"]["A.png"]["w"] == [["multi-hit", "Multi-hit"]] and "w" not in out["cards"]["B.png"]
 
 
+def test_a_typed_term_is_the_same_on_the_site_and_in_the_bot(tmp_path):
+    """The website's Rulebook search (terms.js termNamed) and the bot (term_words) read a typed text as the same term: any
+    case, spaces and hyphens alike, an s after it, either apostrophe; never a part of one or a term without words."""
+    from commands.query_card import _term_key, term_words
+    terms = {"Life steal": {"x": "a", "also": ["lifesteal"]}, "Multi-hit": {"x": "b"}, "PF": {"x": "c", "also": ["Primary field", "Life-steal"]},
+             "Mom\u2019s rule": {"x": "d"}, "Gone": {"x": ""}, "Loss": {"x": "e"}}
+    want = {"LIFE  STEAL": "Life steal", "life-steals": "Life steal", "lifesteal": "Life steal", " multi hits": "Multi-hit", "pf": "PF", "pfs": "", "primary-field": "PF",
+            "mom's rule": "Mom\u2019s rule", "MOM\u2019S RULES": "Mom\u2019s rule", "gone": "", "loss": "Loss", "losss": "", "steal": "", "life steal dmg": "", "": "", "-": "", "constructor": ""}
+    assert node(tmp_path, f"return {json.dumps(list(want))}.map(q => terms.termNamed(q, {json.dumps(terms)}));", "terms") == list(want.values())
+    found = term_words(terms)
+    assert {q: found.get(_term_key(q), ("",))[0] for q in want} == want
+
+
 def test_the_form_checks_and_the_file_keeps_its_shape(tmp_path):
     """What the form refuses; Terms.json one term a line, A-Z, an edit touching its own line only."""
     out = node(tmp_path, """const E = (name, t, was = "") => termspage.errorOf({ name, t }, { was, terms: { PF: { x: "a", also: ["primary field"] } }, statuses: ["Poison"] });

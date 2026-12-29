@@ -49,6 +49,11 @@ the ability pointer a guess had (`_offered_chapter`, 2026-11-20: 'shop' 5. Shops
 MDW/Assets/Holders/Item.png).
 Not inside a word or with spaces removed: 'emty' stays Empty's guess, 'ions' a miss; 'minion' guesses Minion
 Dematerializer (a card holds it).
+Last before a guess or "No card found!", a term of the website's terms index or one of its spellings (cards.json `terms`,
+read with the ban list: `term_words`; case aside, spaces and hyphens alike, an s after it) gets its words, its rulebook
+section's button (a term with its own text: its place on `#/terms`) and the ability pointer a guess had (`_term`,
+2026-12-28: "**Counter damage** (terms index): Can only be dealt as retaliation ..."; logs `Search term:`); no `terms`, or a
+term whose section is gone: as before.
 A Morgue card (a PNG cards.json `morgue` lists: its "Card page" too) or one under MDW/Unfinished/ gets a line above
 the picture (`_out_of_play`, 2026-11-12): "**White Palace** is retired: in MDW/The Morgue since 2026-10-22, out of
 play." / "**Bill Cipher** is unfinished (MDW/Unfinished/6 Stars): not in play.", plus the archive's `archived_text`.
@@ -224,6 +229,9 @@ on each side (`multihit` and `multi hit` find MULTI-HIT, `negation immune` negat
    alone in any case (`SP`, `os`, `DEF`; read from its `X = Y` lines), finds it only as a word or its meaning's word it
    starts (DEF: Defense), never inside others (os: most, cost), the reply saying its meaning (`book_abbreviation`,
    `Whole`; app.js `bookAbbr`, whose `bookWords` reads a section's heading and first line apart); none read: as before.
+   Since 2026-12-28 a term of the terms index or a spelling (`lifesteal`, `CDMG`, `true DMG`) has its words and section's
+   button first when the lines shown lack its section (`_term_first`; the website's Rulebook search always, above the
+   chapters: app.js `bookTerm`, terms.js `termNamed`, the same spellings as `term_words`: `tests/test_site_terms.py`).
 10. One result (or `limit` 1) posts as /query does since 2026-11-15 (`_post_card`: one embed, the count line above it,
     'Card page' + the website button, no ambiguity line; its name when the PNG is not in the tree).
     Two or more come as grid images since 2026-10-25 (`post_grids`, commands/card_grid.py): 20 cards per JPEG (4 x 5,

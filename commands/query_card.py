@@ -72,6 +72,7 @@ BAN_NAMES = frozenset(("constructedbanlist", "banlist"))  # its own names (squas
 KIND_WORDS = {"creature": "a creature", "creatures": "an auxiliary creature", "minion": "a minion", "item": "an item",
               "aux item": "an auxiliary item", "nme": "an N.M.E. item", "field": "a field card",
               "buff": "a buff card", "debuff": "a debuff card"}   # a kind in a sentence (app.js KIND_LABEL)
+TERM_CAPS = compile(r"[^a-z]*[A-Z][^a-z]*")              # a term in capitals (CDMG): no s after it (terms.js CAPS)
 BOOK_QUOTES = str.maketrans("\u201c\u201d", '""')          # /query_rulebook: curly " as straight (app.js bookFold)
 TIMING_TAG = compile(r"\(?(?:(-?\d+)/)?(\d+)(cd|gcd|u|pg|pt|pgt)\)?", IGNORECASE)   # (2PG), -1/3cd (TTS xTag, app.js)
 DURATION = compile(r"(\d+)t(\d*)", IGNORECASE)          # a status duration as cards print it: 2T, 2T1 (TTS duration)
@@ -86,7 +87,7 @@ AS_OF_EDITS_NOTE = ("Database edits (website, Discord) are versions of their own
                     "2026: an older version shows those it had when it was replaced.")
 REGISTRY = ("git_files", "card_keys", "blobs", "ambiguous_names", "_spaced", "_edits", "_edit_names", "_edits_text",
             "_renamed", "choices", "_live", "site_ids", "_site_etag", "banlist", "banned",
-            "morgue", "lost", "thumb_tag", "tops")       # populate_files builds aside, swaps in
+            "morgue", "lost", "thumb_tag", "tops", "terms")   # populate_files builds aside, swaps in
 NOT_CARDS = ("MDW/", "Types/")                           # icons, old pages, linked files: found by exact name only
 UNFINISHED = "MDW/Unfinished/"                           # cards not finished: not in play
 TREE_VERSION = 1                                         # CARD_TREE_JSON's layout
@@ -251,6 +252,24 @@ def ban_list_part(banlist: dict, text: str) -> Optional[list]:
     return next(([(g.get("title", ""), ban_lines(g))] for g in groups if squash(g.get("title", "")) == key), None)
 
 
+def _term_key(text: str) -> str:
+    """text as the terms index compares it: any case, spaces and hyphens alike (terms.js termKey)."""
+    return " ".join(split(r"[\s-]+", typed(text).lower())).strip()
+
+
+def term_words(terms: dict) -> dict:
+    """cards.json's terms by what is typed for them, {_term_key: (name, term)}: a term's name and other spellings, an s
+    after one not in capitals too, the first term's when two share it; none for a term without words (terms.js termNamed)."""
+    found = {}
+    for name, term in terms.items():
+        for word in (name, *term.get("also", ())) if term.get("x") else ():
+            more = search(r"[a-rt-z]$", word, IGNORECASE) and not TERM_CAPS.fullmatch(word)
+            for form in (word, word + "s") if more else (word,):
+                found.setdefault(_term_key(form), (name, term))
+    found.pop("", None)
+    return found
+
+
 def _pairs(text: str) -> set:
     """search.js suggest()'s letter pairs: the text lowercased, a space at each end."""
     text = f" {text.lower()} "
@@ -369,6 +388,7 @@ class CardRepository:
         self.site_ids: dict[str, tuple[str, str]] = {}   # png file name -> (website card id, embed color)
         self.banlist: dict = {}                          # the website's Constructed ban list (cards.json)
         self.banned: dict[str, str] = {}                 # website card id -> ban reason (duplicate pictures too)
+        self.terms: dict[str, tuple[str, dict]] = {}     # the terms index (cards.json terms): term_words
         self.morgue: dict[str, Optional[float]] = {}     # retired cards (cards.json morgue): png path -> retired stamp
         self.lost: dict[str, dict] = {}                  # the Morgue's cards with no PNG: NAME_NORM name -> entry
         self._live: frozenset = frozenset()              # autocomplete's names, NAME_NORM: they beat a lost one
@@ -1229,7 +1249,7 @@ class CardRepository:
         return found
 
     def _populate_site_ids(self) -> None:
-        """Website card ids, for "Card page" links (the Morgue's too), and the ban list."""
+        """Website card ids, for "Card page" links (the Morgue's too), the ban list and the terms index."""
         try:
             reply = get(f"{SITE_URL}/data/cards.json", timeout=30,
                         headers={"If-None-Match": self._site_etag} if self.site_ids and self._site_etag else {})
@@ -1244,6 +1264,7 @@ class CardRepository:
             for c in cards:                                      # a duplicate picture: its card's ban (app.js derive)
                 if c.get("dup") in banned:
                     banned.setdefault(c["id"], banned[c["dup"]])
+            terms = term_words(body.get("terms") or {})
             self._site_etag = reply.headers.get("ETag", "")
         except Exception as e:
             print(f"Could not read the website's cards: {e}")
@@ -1258,7 +1279,7 @@ class CardRepository:
             if c.get("lost") and c.get("name") and not c.get("png") and not c.get("live"):
                 self.lost.setdefault(NAME_NORM.sub("", typed(c["name"]).lower()), c)
         self.thumb_tag = tag
-        self.banlist, self.banned = banlist, banned
+        self.banlist, self.banned, self.terms = banlist, banned, terms
 
     def site_url(self, filename: str) -> Optional[str]:
         """The card's page on the website, for a registry file name (aliases included)."""
@@ -1466,6 +1487,12 @@ def query_name(interaction: Interaction, query: str, as_of: Optional[str] = None
     if chapter:
         _post_chapter(interaction, query, chapter, *_ability_note(query))      # the pointer a guess had
         return
+    term = None if how in ("exact", "renamed") else _term(query)
+    if term:                                            # a term of the terms index: its words, not a guess
+        print(f"Search term: /query {query!r}")
+        said, more = _ability_note(query)
+        queue_message(interaction, term[0] + said.replace(" · ", "\n", 1), links=term[1] + (more or []))
+        return
     if not closest:
         print(f"Search miss: /query {query!r}")         # misses that could become aliases
         said, more = _ability_note(query)
@@ -1484,6 +1511,33 @@ def query_name(interaction: Interaction, query: str, as_of: Optional[str] = None
         said, more = _ability_note(query)
         note += said
     _post_card(interaction, closest, note=note, more=more)
+
+
+def _term(text: str) -> Optional[tuple]:
+    """('**Counter damage** (terms index): <its words>', its button, (chapter, section title) the words are from) when text
+    is a term of the terms index or one of its spellings (term_words); a term with a text of its own: its place on the
+    Terms page, None. None for any other text."""
+    name, term = card_repo.terms.get(_term_key(text), ("", {}))
+    if not name:
+        return None
+    see = "" if term.get("text") else str(term.get("see") or "")
+    place = next(((chapter_label(c), title) for c in stats_db.rulebook if see
+                  for _, _, title, slug in c.get("sections") or () if f"{c['id']}/{slug}" == see), None)
+    lines = [("- " if BULLET.match(line) else "") + render_type_tokens(BULLET.sub("", line), escape=True)
+             for line in term["x"].split("\n")]
+    link = (" · ".join(place)[:80], f"{SITE_URL}/#/rules/{see}") if place else (
+        "Terms index", f"{SITE_URL}/#/terms/{quote(name, safe='')}")
+    return (f"**{escape_markdown(name)}** (terms index):" + ("\n" if BULLET.match(term["x"]) else " ") + "\n".join(lines),
+            [link], place)
+
+
+def _term_first(text: str, shown: list) -> tuple:
+    """/query_rulebook's start for a term (_term) whose own section is not among the lines shown (rulebook_lines' pages): its
+    words and a blank line, its button; ("", []) otherwise."""
+    term = _term(text)
+    if not term or any((name, title) == term[2] for name, groups, _ in shown for title, _ in groups):
+        return "", []
+    return term[0] + "\n\n", term[1]
 
 
 def _ability_note(query: str) -> tuple:
@@ -2212,8 +2266,10 @@ def query_rulebook(interaction: Interaction,
         n = next((n for name, _, n in pages if name == BAN_LIST), 0)
         pages = [page for page in pages if page[0] != BAN_LIST] + [(BAN_LIST, part, n or 1)]
     links = [("Rulebook on the website", search_link("rules", link))]
+    shown = pages if limit < 0 else pages[:limit]
+    lead, place = _term_first(text, shown)
     if not pages:
-        print(f"Search miss: /query_rulebook {text!r}")
+        print(f"Search {'term' if lead else 'miss'}: /query_rulebook {text!r}")
         said, page = _card_pointer(text)                 # a card's name: its card ('Enfeebled')
         links += [("Card page", page)] if page else []
         fix = card_repo.book_respelled(text) if find == text else None     # 'defence': defense's lines
@@ -2221,9 +2277,8 @@ def query_rulebook(interaction: Interaction,
             n = sum(k for *_, k in fix[1])
             said = f" Did you mean '{fix[0]}' ({n} line{'s' * (n != 1)})?{said}"
             links = [respelled_link("rules", fix[0])] + links
-        queue_message(interaction, f"No rulebook lines match '{text}'.{said}", links=links)
+        queue_message(interaction, f"{lead}No rulebook lines match '{text}'.{said}", links=place + links)
         return
-    shown = pages if limit < 0 else pages[:limit]
     count = sum(n for *_, n in pages)
     chapters = sum(name != BAN_LIST for name, *_ in pages)
     where = [f"{chapters} rulebook chapter{'s' if chapters != 1 else ''}"] if chapters else []
@@ -2233,7 +2288,7 @@ def query_rulebook(interaction: Interaction,
             links = []
         if any(name == BAN_LIST for name, *_ in shown):     # last: a limit cuts it first
             links.append((BAN_LIST, f"{SITE_URL}/#/rules/banlist"))
-    head = f"{said} on {count} line{'s' if count != 1 else ''} of {' and '.join(where)}{note}"
+    head = f"{lead}{said} on {count} line{'s' if count != 1 else ''} of {' and '.join(where)}{note}"
     head += f" (showing {len(shown)} chapters):" if len(shown) < len(pages) else ":"
     blocks = [head] + [f"**{name}{f' · {title}' if title else ''}**"
                        + "".join(f"\n- {_bold(render_type_tokens(line, escape=True), find)}" for line in lines)
@@ -2245,7 +2300,7 @@ def query_rulebook(interaction: Interaction,
         else:
             messages.append(block)                   # a page longer than a message: the dispatch splits it
     for i, message in enumerate(messages):
-        queue_message(interaction, message, links=links if i == len(messages) - 1 else None)
+        queue_message(interaction, message, links=place + links if i == len(messages) - 1 else None)
 
 
 def _card_pointer(text: str) -> tuple:
