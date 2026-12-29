@@ -413,6 +413,22 @@ def test_a_png_that_skips_its_psds_change_is_made_again(cards, tmp_path, monkeyp
     assert not [w for w in entry["writes"] if w["kind"] == "png"] and entry["told"] == []
 
 
+def test_a_png_like_the_one_before_by_chance_is_kept(cards, tmp_path, monkeypatch):
+    """R10's skip (12-28, Zebra Bloon): Bread's square recoloured and its PNG showing it, but a corner the fork draws
+    otherwise looks like the PNG before: 2 levels off it, or the same in a strip under 7 px. Kept as pushed."""
+    root, base, alice, bot = cards
+    monkeypatch.setattr(cg.png_export, "composite", lambda psd: None)
+    _psd(root, tmp_path / "psds", f"{FOLDER}/Bread.psd", card(colour=(0, 128, 128)))
+    shop = card(colour=(0, 128, 128))
+    shop.paste((0, 253, 0), (10, 10, 20, 20))
+    shop.paste((0, 255, 0), (10, 10, 14, 20))
+    _png(root, f"{FOLDER}/Bread.png", shop)
+    after = _commit(root, "square recoloured, PNG shows it", author="Alice")
+    (entry,) = cg.check(str(root), after, bot, mode="on", out=str(tmp_path / "out"), workers=1)["cards"]
+    assert entry["case"] == "pair" and "skipped" not in entry["r10"] and entry["told"] == []
+    assert not [w for w in entry["writes"] if w["kind"] == "png"]
+
+
 def test_a_png_whose_own_change_contradicts_its_psd_is_kept(cards, tmp_path, monkeypatch):
     """R10's skip (11-11, Tomato: the PSD showed an old layer over the new art its PNG showed): Bread's square recoloured,
     its PNG pushed with half the square painted black instead. Past PARITY_FLOOR of the export inside the PNG's own

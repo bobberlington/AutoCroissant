@@ -96,7 +96,7 @@ from commands.font_check import is_card_psd, shared_tables, split_tables, tree_f
 from commands.git_commit import (AUTHOR, COMMIT_TRIES, NO_LAZY, Transient, api, commit_files, git, git_commit, has_blobs,
                                  local_commit, plural, ref_head, token)
 from commands.github_api import blob_sha, token_from_env
-from commands.png_changes import changed_area
+from commands.png_changes import changed_area, opened
 from commands.psd_edit import Refused
 from commands.psd_parser import picture_numbers
 from commands.standards_post import payload
@@ -146,6 +146,7 @@ OLDER_PNGS = 5                                  # R10 went back: the PNG's earli
 OLDER_MATCH = 0.1                               # share of the area an earlier version may still differ over and show it
 PUT_BACK_REACH = 32                             # px _put_back follows a went-back change past the rule's area
 SKIP_REACH = 8                                  # px past the PSD's change a PNG that skipped it may change (_skipped)
+SKIP_SAME = 1                                   # levels a PNG that skipped it may differ from the PNG before there
 OLD_FONT = ("old stoogedings font: pull, reinstall MDW/Fonts/stoogedings.ttf, restart Photoshop, "   # told (owner 2026-11-04)
             "Type > Update All Text Layers, save and push")
 NORMALISE = "normalise"                         # the 11-07 pass's fix (card_standards): linked pictures, normal text, no
@@ -1458,12 +1459,13 @@ def _made_again(out: str, job: Job, result: Result, data: bytes, line: str, why:
 def _skipped(source: Source, job: Job, result: Result, png, old, new, out: str, shown: dict, faces=None) -> None:
     """
     R10, a PSD pushed with a PNG that skips its change (11-10, stored image or not): guard 1's export of the PSD's
-    change onto the PNG before shows where the change moves it (png_changes' rule); a pushed PNG that did not change
-    there and has pixels past the bar of the export there (a mean alone is the fork's drawing, 11-11; and past the
-    PSD's stored image's bar, when it has one) skipped it. Changed nowhere else past PARITY_THRESH (SKIP_REACH px past
-    the export's change; 11-11, Tainted Jacob's shading), the export missing no bar (Export.misses) and the PNG's own
-    change not past PARITY_FLOOR of the export (11-11, Tomato: a PNG showing another picture there), it is made again
-    as the export, silent; else, or no export made, it stays as pushed (the comment says it).
+    change onto the PNG before shows where the change moves it (png_changes' rule); a pushed PNG still the PNG before
+    there (SKIP_SAME, in png_changes' squares: 12-28, a likeness by chance is no skip, Zebra Bloon) and with pixels past
+    the bar of the export there (a mean alone is the fork's drawing, 11-11; and past the PSD's stored image's bar, when
+    it has one) skipped it. Changed nowhere else past PARITY_THRESH (SKIP_REACH px past the export's change; 11-11,
+    Tainted Jacob's shading), the export missing no bar (Export.misses) and the PNG's own change not past PARITY_FLOOR
+    of the export (11-11, Tomato: a PNG showing another picture there), it is made again as the export, silent; else,
+    or no export made, it stays as pushed (the comment says it).
     """
     try:
         prev_file = source.blob(job.base_png)
@@ -1478,7 +1480,8 @@ def _skipped(source: Source, job: Job, result: Result, png, old, new, out: str, 
         return
     made, pushed, before = _rgba(found.image), _rgba(png), _rgba(prev)
     changed = changed_area(pushed, before)
-    area = changed_area(made, before) & ~changed
+    same = png_export._diff(png, prev) <= SKIP_SAME
+    area = opened(changed_area(made, before) & ~changed & same)
     if not area.any():
         return
     diff = png_export._diff(png, found.image)

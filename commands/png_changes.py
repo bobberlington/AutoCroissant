@@ -124,7 +124,7 @@ def _runs(mask, op):
 def changed_area(a, b):
     """The visibly changed pixels of two RGBA uint16 pictures of one size (bool): colour over black or alpha moved by
     more than TOLERANCE in a channel, inside a PATCH x PATCH square of such pixels (a morphological opening)."""
-    from numpy import abs as np_abs, int16, logical_and, logical_or, zeros
+    from numpy import abs as np_abs, int16, zeros
     if a[..., 3].min() == 255 and b[..., 3].min() == 255:      # opaque: colour over black is the colour
         moved = zeros(a.shape[:2], bool)
         for c in range(3):
@@ -133,7 +133,13 @@ def changed_area(a, b):
     else:
         ca, cb = (a[..., :3] * a[..., 3:] // 255).astype(int16), (b[..., :3] * b[..., 3:] // 255).astype(int16)
         moved = (np_abs(ca - cb).max(axis=2) > TOLERANCE) | (np_abs(a[..., 3].astype(int16) - b[..., 3].astype(int16)) > TOLERANCE)
-    eroded = _runs(_runs(moved, logical_and), logical_and)
+    return opened(moved)
+
+
+def opened(mask):
+    """The mask's pixels inside a PATCH x PATCH square of it (a morphological opening)."""
+    from numpy import logical_and, logical_or
+    eroded = _runs(_runs(mask, logical_and), logical_and)
     return _runs(_runs(eroded, logical_or), logical_or)
 
 
@@ -439,6 +445,7 @@ __all__ = [
     'key',
     'main',
     'measure',
+    'opened',
     'read_record',
     'record_text',
     'share_of',
