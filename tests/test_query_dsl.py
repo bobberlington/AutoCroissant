@@ -211,6 +211,30 @@ def test_types_any_one(tmp_path):
     assert _website(tmp_path, [q for q, _ in rows], cards) == [c for _, c in rows]
 
 
+def test_immune_to_a_debuff(tmp_path):
+    """immune: finds a creature by its types, as the debuff cards print them, and any card whose ability names the debuff or
+    its star level; a name none has finds nothing, never similar abilities; the bot and the website alike."""
+    cards = [dict(name="Poison", type="debuff", stars=1, ability="1 DMG, can't affect [machine]"),
+             dict(name="Frozen", type="debuff", stars=3, ability="Can't affect [ice] or [dark_matter]."),
+             dict(name="Frozen In Time", type="debuff", stars=4, ability="Lose all actions"),
+             dict(name="Robot", type="creature", types=["machine"], ability="Beep."), dict(name="Gear", type="item", types=["machine"], ability="Turn."),
+             dict(name="Zero", type="creatures", types=["dark matter"], ability="Void."),
+             dict(name="Isma", type="creature", ability="This creature is immune to poison."),
+             dict(name="Cap", type="item", ability="Equipped creature is immune to all damage and 3 star and below debuffs."),
+             dict(name="Spawn", type="minion", ability="(3 counters) Immune to 1 star debuffs."),
+             dict(name="Clock", type="creature", ability="Immune to Frozen In Time"),
+             dict(name="Freddy", type="creature", ability="Immune to the following from 3 star or lower items:\nDMG, debuffs"),
+             dict(name="Koops", type="creature", ability="Immune to CDMG.")]
+    rows = [("immune:poison", {"Robot", "Isma", "Cap", "Spawn"}), ("immune:Frozen", {"Zero", "Cap"}),
+            ('immune:"frozen in time"', {"Clock"}), ("immune: froz", {"Zero", "Cap", "Clock"}),
+            ("immune:any", {"Robot", "Zero", "Isma", "Cap", "Spawn", "Clock"}),
+            ("!immune:any & type==creature", {"Freddy", "Koops"}), ("beep | immune:frozen", {"Robot", "Zero", "Cap"}),
+            ("immune:no such", set())]
+    repo = _repo(cards)
+    assert [set(repo.ability_search_engine(q).index) for q, _ in rows] == [c for _, c in rows]
+    assert _website(tmp_path, [q for q, _ in rows], cards) == [c for _, c in rows]
+
+
 def test_a_type_name_finds_its_cards(tmp_path):
     """A plain term no card's text has that is a type's name, letters and digits only (n.m.e., debuff stack), finds that
     type's cards with a note, inside | and ! too; a term a card's text has stays text; the bot and the website alike."""
@@ -292,7 +316,9 @@ def _website(tmp_path, queries, cards=CARDS, notes=False, spell=False) -> list:
         out = """(() => { const q = S.respell(S.straight(q0), counts, w => { const f = S.compile(w, cards); return !!f && cards.some(f); });
     const n = q ? cards.filter(S.compile(q, cards)).length : 0; return n ? [q, n] : null; })()"""
     script.write_text(f"""const S = await import({json.dumps((SITE_SRC / "site" / "assets" / "search.js").as_uri())});
+const {{ setImmunities }} = await import({json.dumps((SITE_SRC / "site" / "assets" / "immune.js").as_uri())});
 const cards = {json.dumps(shaped)}, counts = S.spellCounts(cards.filter(c => !c.dup).map(S.haystack));
+setImmunities(cards);
 process.stdout.write(JSON.stringify({json.dumps(queries)}.map(q0 => {{ const q = q0, p = S.compile(q, cards);
   return {out}; }})));""", encoding="utf-8")
     done = run_process(["node", str(script)], capture_output=True, text=True, timeout=60)

@@ -140,7 +140,11 @@ item; `type==creature` still misses the 7 'creatures', gotcha 5; `kind_values`, 
 subtype (any one item type), series, subseries, author, types (any one type or the whole
 list, `_` as a space, compared as letters and digits since 2026-11-22: `types==dark matter`, `types==n.m.e.`; as the website: `types==fire`, `types==defensive minion`, `types==wind offensive_minion`), name (printed title, else the name), alias
 (alias/aliases: the website's aliases, i.e. Card Edits.json aliases then the file name, none the shown name; `==`/`~`
-test each one, 2026-11-17), ability, path, created. `has:alias`: cards with an alias (search.js FLAGS). Any other cards_dff column still works (`display_name~clot`, `timestamp>5`).
+test each one, 2026-11-17), ability, path, created. `has:alias`: cards with an alias (search.js FLAGS).
+`immune:poison` (2026-12-28, `immunities`, `_immune_to`; the website's immune.js): cards a debuff can't affect, by its name, else what it
+starts with (`froz`), or `any`: creatures, minions and auxiliary creatures by type, from the debuff cards' own "can't affect [type]"; any
+card by "immune to ..." up to the sentence's end (a named debuff, "3 star and below debuffs"), for itself or what it equips. A name no debuff
+has finds nothing. `immune` without the colon stays text; `flag:` is the website's only. Any other cards_dff column still works (`display_name~clot`, `timestamp>5`).
 Synonyms (`SYNONYMS`, the rulebook's Abbreviations; search.js has the same table): damage/DMG, defense/DEF, speed/SPD,
 health/HP, star points/SP, primary field/PF, counter damage/CDMG find each other in text terms (longest key first, so
 `counter damage` is not read as `counter` + `damage`; quoted terms stay literal); attack/ATK too, only right after a

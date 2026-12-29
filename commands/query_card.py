@@ -101,6 +101,10 @@ DIGITS = compile(r"[0-9]+\Z")                          # a number word: series_w
 ICON = compile(r"\[([0-9a-z_ ]+)(?::(?:no|tint|sticker|glow|darkglow))?\]", IGNORECASE)   # [fire], [fire:no] (text.js)
 ICON_SPELLED = {"darkmatter": "dark matter", "buffstack": "buff stack", "debuffstack": "debuff stack",
                 "debuffupgrade": "debuff upgrade"}   # joined type names as words (search.js ICON_SPELLED)
+ICON_TOKEN = compile(r"\[[^\[\]\n]{1,52}\]")               # any [token]: no debuff's name in it (textcolor.js TOKEN)
+CANT_AFFECT = compile(r"can['\u2019]?t affect\s+((?:\[[\w ]+\][\s,]*(?:(?:and|or)\s+)?)+)")   # a debuff's types (immune.js)
+IMMUNE_TO = compile(r"\bimmun(?:e|ity) to\b([^.\n]*)")   # to the sentence's end
+DEBUFF_STARS = compile(r"(\d+)[\s-]*stars?( and below| or (?:below|lower))?\s+debuffs\b|\b(?:all|any)\s+debuffs\b")
 SPELL_WORD = compile(r"[a-z]+")                          # respell's words: a-z runs of 4+ letters
 SPELL_FIELD = compile(r"\s*[<>=~]")                      # after a condition's field name
 
@@ -146,6 +150,37 @@ def icon_words(text: str) -> str:
     words, n = ICON.subn(lambda m: m[1].replace("_", " "), text or "")
     spelled = ICON.sub(lambda m: ICON_SPELLED.get(m[1].lower(), m[1].replace("_", " ")), text) if n else ""
     return words if spelled == words else f"{words}\n{spelled}"
+
+
+def immunities(df: DataFrame, names: Series) -> tuple:
+    """(the debuffs' names, the names each card of df stops), as WEB_NORM leaves them: a creature by its types, as the
+    debuff cards print them ("can't affect [fire]"), any card by "immune to Poison" or "immune to 3 star and below
+    debuffs" in its ability, for itself or what it equips (immune.js setImmunities). names: each card's shown name."""
+    norm = lambda text: WEB_NORM.sub("", str(text).lower())
+    kinds, types, stars = (df[c] if c in df else Series(None, index=df.index, dtype=object)
+                           for c in ("type", "types", "stars"))
+    debuff = kinds.eq("debuff")
+    debuffs = names[debuff].map(norm)
+    levels = dict(zip(debuffs, to_numeric(stars[debuff], errors="coerce")))
+    by_type = {}
+    for name, ability in zip(debuffs, df["ability"][debuff]):
+        for run in CANT_AFFECT.findall(ability):
+            for icon in ICON.findall(run):
+                by_type.setdefault(norm(icon), set()).add(name)
+    longest = sorted((str(name).lower().split() for name in names[debuff]), key=lambda words: -len(" ".join(words)))
+    named = compile("(?<![a-z])(?:" + "|".join(r"\s+".join(map(escape, words)) for words in longest) + ")(?![a-z])")
+    stops = []
+    for kind, each, ability in zip(kinds, types, df["ability"]):
+        got = set()
+        if kind in ("creature", "minion", "creatures") and isinstance(each, (list, tuple)):
+            got.update(*(by_type.get(norm(t), ()) for t in each))
+        for said in IMMUNE_TO.findall(ability):
+            got.update(map(norm, named.findall(ICON_TOKEN.sub("[]", said))))
+            for star, below in DEBUFF_STARS.findall(said):
+                got.update(name for name, level in levels.items()
+                           if not star or level == int(star) or (below and level < int(star)))
+        stops.append(got)
+    return set(levels), stops
 
 
 def kind_values(value: str) -> tuple:
@@ -362,6 +397,7 @@ class CardRepository:
         # squashed names, series and subseries names; pictures' names haystack, their squashed names, pictures_dff;
         # the haystack with abilities as printed only; with names only)
         self._types: tuple = (None, {})                  # (cards_dff, its types by squashed name) for _type_names
+        self._immune: tuple = (None, set(), [])          # (cards_dff, *immunities) for _immune_to
         self._spell: tuple = (None, Counter(), None, Counter())   # (haystack, its words; rulebook_dff, its words)
 
     def populate_files(self) -> int:
@@ -816,6 +852,16 @@ class CardRepository:
             notes.append((text, (), (), sorted({t.replace("_", " ") for t in names})))
         return df[each.map(lambda ts: isinstance(ts, (list, tuple)) and any(t in names for t in ts)).astype(bool)]
 
+    def _immune_to(self, name: str) -> DataFrame:
+        """The cards immune to the debuff name is, else to one it starts (froz), or to any (immune.js immuneTest)."""
+        df, held = self.cards_dff, self._immune
+        if held[0] is not df:
+            held = self._immune = (df, *immunities(df, self._field("name")))
+        _, names, stops = held
+        name = WEB_NORM.sub("", name[1:-1] if len(name) > 1 and name[0] == name[-1] == '"' else name)
+        meant = names if name == "any" else {name} & names or {n for n in names if n.startswith(name)}
+        return df[[not meant.isdisjoint(got) for got in stops]]
+
     def ability_search_engine(self, ability: str, near: bool = True, notes: Optional[list] = None,
                               by_series: bool = True) -> DataFrame:
         """
@@ -830,6 +876,7 @@ class CardRepository:
         - String exact match: "type==creature", "subtype==attack"
         - String contains: "type~aux", "series~kirby"
         - Quoted values keep & and |: 'subseries=="mario & luigi"'
+        - Immune to a debuff, by type or ability: "immune:poison", "immune:any"
         - A series, a subseries or a name without punctuation: "hollow knight", "moms knife"; with & or | too:
           "kirby & the amazing mirror" also finds that subseries' cards
 
@@ -875,6 +922,8 @@ class CardRepository:
 
         if ability.lower() == "has:alias":               # search.js FLAGS
             return self.cards_dff[self._field("alias").astype(bool)]
+        if ability.lower().startswith("immune:") and (debuff := ability[7:].strip().lower()):
+            return self._immune_to(debuff)
 
         # Conditions on fields
         stat_result = self._parse_stat_query(ability)
