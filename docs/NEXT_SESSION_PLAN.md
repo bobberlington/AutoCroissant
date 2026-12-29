@@ -64,6 +64,12 @@ Closed 11-23 by cards s3: the phone title box (x0) and x25's Navigation API need
       52465277386): harmless, about a minute of Actions.
 - [ ] A Card sync run bakes at most 40 cards; a bigger batch takes several runs by itself (116 cards: three runs, 9 minutes).
 - [ ] The rulebook editor: closing a chapter during its publish is fixed but has no test of its own (the ban list's twin has).
+- [ ] The mock-up half of fin-3 (an Ability's outline kept on the card; the bake has it): letters 1 px off the card count as on it, so Empty
+      and Disarmed drew 35 px off. Trial `x0 > 1 && x1 < W - 1` in mockup.js: 8 of 10 gains stay. Until then the mock-up is up to 7 px off there.
+- [ ] Words typed beside a coloured word: the mock-up is still off the bake on 1,031 of 62,800 measured edits (live before: 2,751). Most of the
+      rest needs blank runs in the record (psd_details VERSION 16, every card read again).
+- [ ] The changelog's "new art" for a card redrawn in the push that also changes its data (actbake2-r6-0): no bar tells a redraw from a
+      re-export; needs another signal than the share of moved pixels.
 - [ ] `history-day: No such file or directory` in 81 Card sync logs (a background step, no harm seen).
 
 ### Older items

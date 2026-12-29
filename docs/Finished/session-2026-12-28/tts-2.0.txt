@@ -1,0 +1,46 @@
+Tabletop Simulator 2.0 and this table (read 2026-12-28: patch notes v20.0, Releases 2-14; API docs not updated for 2.0).
+Nothing here was run in the game. "R13" = Release 13 in the pinned Steam notes.
+
+COULD BREAK
+1. Six new seats (Navy, Pine, Mint, Tan, Sky, Plum). Global.lua SEATS lists the old 12: rebuild() makes panels only for
+   those, but ensurePanels marks the new seat as built, so Card details, Find a card and the rulebook panel open nothing
+   there, with no message. The hidden-card check (cardPath) also skips those seats (harmless while no hand zone is theirs).
+   Fix: add the six names, only after checking v14 accepts a panel with an unknown visibility colour.
+2. Every commit of Global.lua is a changed script: each host reviews it again. Land script changes together.
+3. A new download of the save may count as a "copy" and ask again even with the same script ("Copies or changed scripts
+   may need another review"). Not stated either way; try it once with "Remember approval for this table".
+4. Text widths. The ability lines and button widths are laid out from Arial's advance widths. R13 fixed captions in the
+   wrong font, R14 text spacing, wrapping and shrinking at small UI scales. Everyone should be on R14; look at one long
+   ability at each panel size and at 90% UI scale (2.0's default on large screens).
+5. Hover boxes (TIP: no sprite, no fade, offset by the button rows). 2.0 moves tooltips near screen edges and has its own
+   tooltip delay and size: check that one doesn't cover the buttons.
+6. Deck buttons spawn up to a few hundred cards at once with spawnObjectData; 2.0 stops "replicating, resource draining
+   scripts" without saying where the limit is. Try the largest (Butterfly's 5 star creatures, Tainted Isaac's 1-3 star items).
+7. Shared hand zones use zone.setValue(colour); 2.0 rewrote hand zones (R4-R12 fixes: lag, shallow zones, cards seen by
+   others). Check one free seat's zones, above all the six small ones (4 x 6).
+8. Never commit a save written by 2.0: v14.2.2 (legacy) may not open it. The repo's says v14.2.2; hand edits stay byte edits.
+9. The table's edge: MDW/Assets/Table_Corner.unity3d and Table_Side.unity3d are Unity 5.6.2f1 bundles, one material each
+   (metal_ironBlack, wood_darkFine) on Unity's built-in Standard shader (unity_builtin_extra, id 46), no shader inside.
+   The notes' "older, custom shaders may need to be re-built" is about shaders inside a bundle, so these should be mapped by the
+   game (R2, R8 and R10 fixed older bundles' textures, metal maps and colours). If the edge is pink, flat or missing: rebuild both in the
+   Unity version the knowledge base names then (6000.0.62f1 today, page not marked as updated for 2.0).
+10. The 2 Active Holders and 19 icon pieces are Custom Tokens: 2.0 changed flat tokens' thickness (R11, R13). Look at the
+   counters lying on the Active Holders.
+
+HELPS ALREADY
+11. "Fixed Lua patterns failing on long text" (R11): our no-patterns rule is only needed while hosts use legacy. Keep it.
+12. XML changes are batched and only the changed controls redrawn (R10, R13): building panels should stall less. No change.
+13. "Dragged windows keep their position when scripts resize them" (R14): A- and A+ on a dragged panel.
+14. The PDF reader has text search, chapters and page turning (v20.0, R12): partly what our Contents and search does. Ours still finds
+   timing tags, durations and headings, and turns the table's PDF. Not known: whether an open reader follows Book.setPage.
+
+COULD IMPROVE
+15. Sharper pictures: 2.0 imports images better, but keeps already cached ones. Tell players to delete the RAWT folder in
+   their Tabletop Simulator cache once.
+16. Panels missing: Ctrl+Shift+F12 toggles mod UI (R13); worth a line in the rulebook's Table chapter.
+17. Dedicated servers (table stays up without the host): the refused-download message goes to everyone there, as no host sits.
+18. Visual UI Builder: alpha, "may require you to rebuild"; Berserk recommends XML UI for published mods. Stay on XML.
+
+UNKNOWN
+How a refused WebRequest comes back (error, exception or never). An error or exception tells the host; if it never comes
+back, only the right-click message explains it.

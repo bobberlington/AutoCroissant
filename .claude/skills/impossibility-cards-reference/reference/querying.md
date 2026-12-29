@@ -244,7 +244,8 @@ on each side (`multihit` and `multi hit` find MULTI-HIT, `negation immune` negat
    chapters: app.js `bookTerm`, terms.js `termNamed`, the same spellings as `term_words`: `tests/test_site_terms.py`).
    Since 2026-12-29 a text of two or more words that finds nothing (no ban list line, term or card's name either) quotes
    the lines holding all its words in any order (`rulebook_words_apart`; app.js `bookApart`): SMALL_WORDS (a, the, how...)
-   aside, each as typed where a word starts (negate: negated), a number whole (0 not in 10) and never the list's own (`2.`,
+   aside, each as typed where a word starts (negate: negated), an abbreviation as `book_abbreviation` (SP, never "spent"), any
+   other word of 1 or 2 letters whole, a number whole (0 not in 10) and never the list's own (`2.`,
    `1)`, `2./3.`, `8. Health 9. Defense`: `_unnumbered`, app.js `unnumbered`; else `6 items` quotes `6. The DISCARD PILE`),
    section titles no lines, no synonyms (D20): "No rulebook line has 'cooldown negated' together; 1 line of 1 rulebook chapter has all its words:".
    Both lists of small words are the same. "Did you mean" (11) only when no line has them all.
