@@ -195,7 +195,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | negation immunity | "5+ star creatures are immune to negation" | 22 |
 | True Negation | "Negation that can negate negation-immune creatures." | 22 |
 | True Negation Immunity | "Complete immunity to any possible sources of negation, including true negation." (OFS abilities and "upon being negated" effects have it) | 22 |
-| negated item | "cannot be played or is taken out of play, and it returns to where it was before being played"; star points are not regained; cannot be sold while negated; equip/active/deploy items go back to hand | 22 |
+| negated item | "cannot be played or is taken out of play, and it returns to where it was before being played"; star points are not regained; cannot be sold while negated; equip/active/deploy items go back too: the facedown slot if played from there, otherwise the hand | 22 |
 | timing tags | every tag's meaning, the website's tooltips, the old tags' conversions | 23 |
 
 ### 2a. Creature types (ch 20)
@@ -215,7 +215,7 @@ Old tags appear only in ch 23's OLD SYSTEM table: (1PT) now (1CD), (E2T) now (2C
 | LIGHT (light) | Immune to Blindness |
 | DARK MATTER (darkmatter) | Immune to Corruption |
 | UNKNOWN (unknown) | Once per game on your turn may permanently change this type into other creature type. |
-| GIRL (Girl) | Gain 1 additional point (OD). "This may only be an innate type in special cases, but may still be added to creatures through effects." |
+| GIRL (Girl) | Gain 1 additional point when defeated. "This may only be an innate type in special cases, but may still be added to creatures through effects." |
 
 ### 2b. Item type icons (ch 14, 15, 18, 19)
 

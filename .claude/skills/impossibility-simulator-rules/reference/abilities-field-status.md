@@ -26,8 +26,8 @@ targeted for negation (or destruction, in the case of field cards), its owner ca
 (unless otherwise stated), but may still use the abilities of any equipped items or minions, and can still use actions"; cooldowns keep
 gaining charge; things already summoned remain; two sources negating each other at once are both negated. "5+ star creatures are immune
 to negation"; True Negation beats that; True Negation Immunity beats even that — (OFS) abilities and "upon being negated" effects have
-it. A negated item returns where it was, star points not regained, unsellable while negated; negated equip/active/deploy items return to
-hand.
+it. A negated item returns where it was, star points not regained, unsellable while negated; negated equip/active/deploy items too
+(the facedown slot if played from there, otherwise the hand).
 
 ## 8. The field and field cards
 
@@ -42,7 +42,7 @@ creature (16). Each slot with creatures "takes one turn during each global turn"
 for star points = stars; 1 in play per team; "cannot be sold, and items cannot be used on them". "Outside of using star points to play them
 from the hand, field cards do not behave like items in any way. Anything meant for items cannot be used for field cards (such as Stopwatch
 or facedown slots)." Counter-play at the start of the global turn or on your turn: 1x stars in BRICKS negates it until the end of the global
-turn (not the turn it was played, not 2 turns in a row); 3x destroys it (also on 22). Data: 50 field cards, 1★–4★.
+turn (not the global turn it was played, not 2 global turns in a row; at the start it comes before its (BOGT) effects); 3x destroys it (also on 22). Data: 50 field cards, 1★–4★.
 
 ## 9. Status effects
 

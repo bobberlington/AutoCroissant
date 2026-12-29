@@ -64,7 +64,7 @@ and the slot is empty so a new prime creature can be placed in it". "Outside of 
 means it is defeated." **Revives.** Revived by an "On Death" effect: points only when defeated; revived by other means: points kept, the revived
 version awards 0; a revive resets HP, stats, abilities, charge and counters to base unless otherwise specified. **Specifics.** Multi-target
 creatures pay when all targets are defeated; "A creature being “destroyed” instantly by any effect takes true damage equal to its current HP";
-a creature replacing one defeated mid-turn after using an action "can't use actions, but may use an ability". GIRL gives +1 point (OD) (20);
+a creature replacing one defeated mid-turn after using an action "can't use actions, but may use an ability". GIRL gives +1 point when defeated (20);
 minions give none (15). Winning = all enemy creatures defeated (01), including a lone persistent minion (15). Creatures still in hand: not
 stated.
 
@@ -72,8 +72,8 @@ stated.
 
 Assembled from the rulebook's own examples; the joins are this skill's.
 
-1. **Global turn begins**: star points → 7; (BOGT) abilities fire, higher SPD first (08, 11); BRICKS may be paid to negate/destroy a field
-   card (18).
+1. **Global turn begins**: star points → 7; BRICKS may be paid to negate a field card (before its (BOGT) effects) or destroy it
+   (18); (BOGT) abilities fire, higher SPD first (08, 11).
 2. **Order** (08's example): team A, C, E against team B, D, F. A (8/10 HP, SPD 5, 3★), B (8/9, SPD 5, 5★) in lane 1; C (8/8, SPD 6, 4★), D
    (6/6, SPD 4, 4★) in lane 2; E (7/7, SPD 3, 5★), F (8/8, SPD 3, 3★) in lane 3. C is fastest, then the opposing team's fastest, B; next A,
    the fastest remaining, then the opposing team's fastest remaining, D; last E and F tie on speed and health lost, so E (stars) → "C > B >

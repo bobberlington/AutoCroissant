@@ -116,7 +116,7 @@ tokens mark "if a creature type changes" (04).
 | LIGHT | immune to Blindness | 40 |
 | DARK MATTER | immune to Corruption | 10 |
 | UNKNOWN | once per game on your turn, permanently change into another type | 10 |
-| GIRL | +1 point (OD); "may only be an innate type in special cases, but may still be added to creatures through effects" | 1 |
+| GIRL | +1 point when defeated; "may only be an innate type in special cases, but may still be added to creatures through effects" | 1 |
 
 "Multiple damage types can be applied to an instance of damage, combining their effects." (21)
 

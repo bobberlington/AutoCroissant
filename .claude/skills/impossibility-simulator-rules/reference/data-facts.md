@@ -191,7 +191,7 @@ ROCK: +1 Brick when mining for Bricks. PANDA: immune to Stuffed, Engorged. FIRE:
 ICE: immune to Chilled, Frostbite, Frozen. WATER: immune to Suffocation. ELECTRIC: immune to Paralyzed.
 UNDEAD: immune to Sickness, Plague. DARK: immune to Afraid. LIGHT: immune to Blindness. DARK MATTER: immune to Corruption.
 UNKNOWN: once per game on your turn may permanently change this type into another creature type.
-GIRL: gain 1 additional point (OD); may only be an innate type in special cases, but may be added through effects.
+GIRL: gain 1 additional point when defeated; may only be an innate type in special cases, but may be added through effects.
 These match the status effects' own "can't affect [type]" text (checked for every immunity listed).
 
 ### Timing tags (badge_tags)
