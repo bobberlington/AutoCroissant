@@ -28,8 +28,10 @@ TTS Workshop uploader, Google indexing (11-10); TTS JPEG copies (11-07); the mer
 again); old names from Discord as aliases (11-13); the 152-card Strong-type text redraw (11-13); a startup check, admin
 alert or next-post check for the forum votes (11-16); linking 'die', 'defeated' and 'kill' in search (D20); the
 comp-bar zero-row picture speed-up (11-21); a local bake in CardBrowser and a "use my local folder" site feature
-(11-20); changing /query's exact finds of `MDW/` and `Types/` PNGs (11-22); a font build only for D24 (11-22). Research
-ideas accepted and rejected: the titles in `docs/Finished/session-2026-11-22/` and `session-2026-11-10-21/`
+(11-20); changing /query's exact finds of `MDW/` and `Types/` PNGs (11-22); a font build only for D24 (11-22; done as the version, never the name, with BUILD 2 on 12-28); showing Tyler as "Tyler Zao", Chomp's "Chomp Chomp" as an
+ability, a rulebook line on Tabletop Simulator 2.0's Ctrl+Shift+F12, "Kill" in the terms index, a Discord post of rule changes, day 7 of the proposal forum
+counting developers only (12-28, 12-29). Research
+ideas accepted and rejected: the titles in `docs/Finished/session-2026-12-28/`, `session-2026-11-22/` and `session-2026-11-10-21/`
 (accepted.md, rejected.md with its dropped rows; don't re-propose). Older: `~/Documents/Tools/wt/scratch/opt/PLAN.md`
 §(b); parked ideas: `docs/Finished/session-2026-10-24/README.md` (the `dropped` lists of the `opt-round3`, `opt-round4`
 and `opt-1104` plans were deleted with their scratch on 12-09).

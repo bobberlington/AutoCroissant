@@ -3,7 +3,7 @@
 Questions: open (`/unattended` holds them, `/q` asks what waits).
 
 What is open, and nothing else. Rules: `CLAUDE.md` and the change-control skill's `reference/standing-rules.md`. What was ruled
-out: `RULED_OUT.md`. What happened: `Finished/session-<date>/README.md` (newest: 2026-12-28).
+out: `RULED_OUT.md`. What happened: `Finished/session-<date>/README.md` (newest: 2026-12-28, which ran into the 29th).
 
 ## Start
 
@@ -12,7 +12,7 @@ topic file when its subject comes up, not before.
 
 ## Order
 
-1. **Research rounds**, about 8 per lane, a ship every 4 (owner 11-21, 11-23: no budget question). Lanes: `actbake` (Actions, bake,
+1. **Research rounds** ("more small improvements", owner 12-29), about 8 per lane, a ship every 4 (owner 11-21, 11-23: no budget question). Lanes: `actbake` (Actions, bake,
    previews, PNG export, the mock-up) and `cards` (parser and card data, TTS, the website, the bot's queries, the tests). The
    fork lane only if the owner asks. How: the research-methodology skill, "Research rounds".
 2. **Finish what the rounds found**: every waiting idea built; each real-gain reject one more try (two judges first). All of it lands
@@ -28,7 +28,6 @@ topic file when its subject comes up, not before.
 
 ## Open tasks
 
-- [ ] **D24**: the stoogedings build number in the font's name at the next real font build (owner 11-22: no build just for it).
 - [ ] **CardBrowser** v0.1.2: quiet (owner 11-22); the owner tells the makers; Linux only if a maker asks.
 - [ ] After a save change: copy main's save into the TTS Saves folder.
 
@@ -64,6 +63,14 @@ Closed 11-23 by cards s3: the phone title box (x0) and x25's Navigation API need
 - Revisit with their event: published deck buttons with the first public deck (wss-1); SEC-2's `pull_request` filter
   (`startswith`) if PR runs ever appear.
 
+### From 12-28 and 12-29
+
+- [ ] A bake that lands after a guards' landing builds the site three times for one commit (b303c57e: runs 52465109012 cancelled, 52465138771,
+      52465277386): harmless, about a minute of Actions.
+- [ ] A Card sync run bakes at most 40 cards; a bigger batch takes several runs by itself (116 cards: three runs, 9 minutes).
+- [ ] The rulebook editor: closing a chapter during its publish is fixed but has no test of its own (the ban list's twin has).
+- [ ] `history-day: No such file or directory` in 81 Card sync logs (a background step, no harm seen).
+
 ### Older items
 
 - [ ] Fork, low priority: a tracking change breaks kerning (Quick Slash, Ominous Red Circle), tracked badge ligatures,
@@ -82,6 +89,8 @@ Checked 2026-12-28 against every run since 11-23 (evidence: the session report).
 - [ ] Website edits that bake (the plain case is proven, 46164993342): the first live `+ability`; x33 (a moved effect-layer line keeps
       its look); Mosling, Moose Goose and Wickerbottom title copies on their arc; Tainted Jacob's parity; r40-1 (a stars edit that undoes a
       shrink).
+- [ ] The next website edit published from the site itself: its picture live in the push's own runs (actbake r3-1, modelled 59-113 s).
+- [ ] The next hand-picked TTS card whose stars change: it moves to its version's pile of the new stars (actbake2 r8-0).
 - [ ] The next named-cards Card sync dispatch: its site build and Card checks start with its data job.
 - [ ] A `--baked` save that takes a new name.
 - [ ] The first real change of a linked file on a card the fork releases made redrawable (`cards-20261122`, Burly Bomb's Reduce Noise in
@@ -98,19 +107,17 @@ Checked 2026-12-28 against every run since 11-23 (evidence: the session report).
 
 ## Open owner decisions
 
-- [ ] **Fork: a missing `composite`** (left 11-23: answer 22 covered docs and docstrings only): `PSDImage.save()`
-      still keeps the stored preview with a warning when `composite` can't be imported. Make it an error, now that
-      `composite` is required?
+None. (The rules questions of 12-28 and 12-29 are all answered: the rules skill's `answering-and-gaps.md`.)
 
 ## Owner checks (nothing is blocked on them)
 
-- [ ] `pacman.psd` and `pacman.png` sit in TTSCardMaker's top folder (Croissant, 11-26), so the card's type is `unknown` on the
-      site: which folder should it go in?
+- `pacman.psd` and `pacman.png` stay in TTSCardMaker's top folder (type `unknown` on the site) until Croissant finishes the card (owner 12-28).
 - [ ] Load Workshop item 2202286126 in TTS once (first CI upload 11-26 04:38; save name `auto_update`; restart Steam and
       TTS if it shows the old copy).
 
 - [ ] The ring badges on real cards: the website, the TTS save and the rulebook PDF; deep starts; the one-colour
       version under overlays.
+- [ ] Tabletop Simulator 2.0: 18 points to look at in the game (`Finished/session-2026-12-28/tts-2.0.txt`); nothing of ours ran in it yet.
 - [ ] TTS, first real-game checks (tested only in the Lua emulator): right-click Card details (in hand too; drag,
       A-/A+, Rules buttons incl. 11-22's Minions, Death, Attacking and The Field, "+ Name" spawns, deck buttons
       (The Beholster's too), Find a card (by an ability word too), the rulebook's Contents and search
@@ -139,7 +146,7 @@ Checked 2026-12-28 against every run since 11-23 (evidence: the session report).
 
 | File | What is left |
 |---|---|
-| `CARD_CREATOR.md` | In-browser card creator: designed, not queued (owner 11-10: not yet) |
-| `SIMULATOR.md` | Simulator against the AI or by the numbers: designed, not scheduled (owner 11-10: not yet) |
+| `CARD_CREATOR.md` | In-browser card creator: designed, parked (owner 11-10, again 12-29) |
+| `SIMULATOR.md` | Simulator against the AI or by the numbers: designed, parked (owner 11-10, again 12-29); the rules that blocked it are settled |
 | `TTS_CARD_FORMS.md` | Stage 0 passed; parked (owner 11-13) |
 | `CARD_TIMELINE.md` | Built and live 11-17; closed 11-21 (owner: no more timelines work); tools on `archive/card-timelines` |
